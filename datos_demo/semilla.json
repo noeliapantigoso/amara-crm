@@ -1,0 +1,377 @@
+{
+ "empresas": [
+  {
+   "id": "biofrut-labs",
+   "nombre": "BioFrut Labs",
+   "tipo": "prospecto",
+   "segmento": "startup-biotech",
+   "pais": "Chile",
+   "etapa": "propuesta",
+   "descripcion": "Biofungicida para uva de mesa. Sin equipo regulatorio.",
+   "proximo_paso": "Llamada de decisión con la fundadora",
+   "fecha_proximo_paso": "2026-12-08",
+   "ultima_interaccion": "2026-12-03",
+   "productos_interes": [],
+   "creado": "2026-12-06T09:00:00.000000-05:00"
+  },
+  {
+   "id": "andes-coat",
+   "nombre": "Andes Coat",
+   "tipo": "cliente",
+   "segmento": "startup-biotech",
+   "pais": "Argentina",
+   "etapa": "ganado",
+   "descripcion": "Recubrimiento poscosecha para palta. Primer cliente de ruta regulatoria.",
+   "proximo_paso": "Entregar el informe",
+   "fecha_proximo_paso": "2026-12-11",
+   "ultima_interaccion": "2026-12-03",
+   "productos_interes": [],
+   "creado": "2026-12-06T09:00:00.000000-05:00"
+  },
+  {
+   "id": "verde-micro",
+   "nombre": "Verde Micro",
+   "tipo": "prospecto",
+   "segmento": "startup-biotech",
+   "pais": "Colombia",
+   "etapa": "contactado",
+   "descripcion": "Bioestimulante de microalgas.",
+   "proximo_paso": "Enviar la página gratuita de categoría y ensayos",
+   "fecha_proximo_paso": "2026-12-05",
+   "ultima_interaccion": "2026-12-03",
+   "productos_interes": [],
+   "creado": "2026-12-06T09:00:00.000000-05:00"
+  },
+  {
+   "id": "agroinsumos-del-sur",
+   "nombre": "Agroinsumos del Sur",
+   "tipo": "prospecto",
+   "segmento": "peruana-mediana",
+   "pais": "Perú",
+   "etapa": "demo",
+   "descripcion": "Titular con 40 registros; tres moléculas en cola.",
+   "proximo_paso": "Pedir 20 minutos con el gerente general",
+   "fecha_proximo_paso": "2026-12-09",
+   "ultima_interaccion": "2026-12-03",
+   "productos_interes": [],
+   "creado": "2026-12-06T09:00:00.000000-05:00"
+  },
+  {
+   "id": "consultora-ejemplo",
+   "nombre": "Consultora Ejemplo",
+   "tipo": "aliado",
+   "segmento": "consultor",
+   "pais": "Perú",
+   "etapa": "demo",
+   "descripcion": "Consultora de registros; canal de referidos.",
+   "proximo_paso": "Acordar comisión por referido",
+   "fecha_proximo_paso": null,
+   "ultima_interaccion": "2026-12-03",
+   "productos_interes": [],
+   "creado": "2026-12-06T09:00:00.000000-05:00"
+  },
+  {
+   "id": "fondo-semilla",
+   "nombre": "Fondo Semilla",
+   "tipo": "aliado",
+   "segmento": "fondo",
+   "pais": "Argentina",
+   "etapa": "identificado",
+   "descripcion": "Fondo con 30 startups de agro.",
+   "proximo_paso": "Proponer charla de 30 minutos",
+   "fecha_proximo_paso": null,
+   "ultima_interaccion": null,
+   "productos_interes": [],
+   "creado": "2026-12-06T09:00:00.000000-05:00"
+  },
+  {
+   "id": "nutri-raiz",
+   "nombre": "Nutri Raíz",
+   "tipo": "prospecto",
+   "segmento": "startup-biotech",
+   "pais": "México",
+   "etapa": "identificado",
+   "descripcion": "Biocontrol para arándano.",
+   "proximo_paso": "Enviar el mensaje base al fundador",
+   "fecha_proximo_paso": null,
+   "ultima_interaccion": null,
+   "productos_interes": [],
+   "creado": "2026-12-06T09:00:00.000000-05:00"
+  }
+ ],
+ "contactos": [
+  {
+   "id": "ct-1",
+   "nombre": "Ana Ejemplo",
+   "empresa_id": "biofrut-labs",
+   "cargo": "Fundadora",
+   "es_decisor": true
+  },
+  {
+   "id": "ct-2",
+   "nombre": "Luis Muestra",
+   "empresa_id": "agroinsumos-del-sur",
+   "cargo": "Jefe de registros",
+   "notas": "Campeón técnico; no decide la compra."
+  }
+ ],
+ "interacciones": [
+  {
+   "id": "in-1",
+   "fecha": "2026-12-03",
+   "tipo": "llamada",
+   "empresa_ids": [
+    "biofrut-labs"
+   ],
+   "participantes": [
+    "Ana Ejemplo"
+   ],
+   "titulo": "Primera llamada con la fundadora",
+   "resumen": "Quieren lanzar en Perú en la campaña de uva. No saben en qué categoría cae su producto.",
+   "acuerdos": [
+    "Enviar propuesta de ruta regulatoria en 24 horas"
+   ],
+   "pendientes": [],
+   "fuente": "demo"
+  },
+  {
+   "id": "in-2",
+   "fecha": "2026-12-03",
+   "tipo": "reunion",
+   "empresa_ids": [
+    "agroinsumos-del-sur"
+   ],
+   "participantes": [
+    "Luis Muestra"
+   ],
+   "titulo": "Demo de la plataforma",
+   "resumen": "Le interesó la trazabilidad a la fuente. Objeción: igual tiene que revisar todo.",
+   "acuerdos": [],
+   "pendientes": [],
+   "fuente": "demo"
+  }
+ ],
+ "propuestas": [
+  {
+   "id": "pr-1",
+   "empresa_id": "biofrut-labs",
+   "fecha": "2026-12-04",
+   "titulo": "Ruta regulatoria Perú",
+   "monto": 900,
+   "moneda": "USD",
+   "modalidad": "Precio cerrado, 50/50",
+   "estado": "enviada",
+   "resumen": "Categoría del producto, ensayos que pide la autoridad, plazos, costos y riesgos."
+  },
+  {
+   "id": "pr-2",
+   "empresa_id": "andes-coat",
+   "fecha": "2026-11-30",
+   "titulo": "Ruta regulatoria Perú",
+   "monto": 1000,
+   "moneda": "USD",
+   "modalidad": "Precio cerrado, 50/50",
+   "estado": "aceptada",
+   "resumen": "Informe regulatorio y consulta a la autoridad."
+  }
+ ],
+ "tareas": [
+  {
+   "id": "ta-1",
+   "texto": "Mensaje al fundador de Nutri Raíz",
+   "empresa_id": "nutri-raiz",
+   "semana_plan": 1,
+   "orden": 0,
+   "hecha": false,
+   "responsable": "amara"
+  },
+  {
+   "id": "ta-2",
+   "texto": "Escribir la oferta fija de una página",
+   "semana_plan": 1,
+   "orden": 1,
+   "hecha": true,
+   "hecha_el": "2026-12-05",
+   "responsable": "amara"
+  },
+  {
+   "id": "ta-3",
+   "texto": "Caso de éxito de una página",
+   "empresa_id": "andes-coat",
+   "semana_plan": 2,
+   "orden": 0,
+   "hecha": false,
+   "responsable": "amara"
+  },
+  {
+   "id": "ta-4",
+   "texto": "Enviar mini-informe de portafolio",
+   "empresa_id": "agroinsumos-del-sur",
+   "fecha": "2026-12-07",
+   "hecha": false,
+   "responsable": "amara"
+  }
+ ],
+ "hechos": [
+  {
+   "id": "he-1",
+   "sujeto": "amara",
+   "tipo": "regla",
+   "vigente": true,
+   "fecha": "2026-11-26",
+   "confianza": "alta",
+   "texto": "Las propuestas se envían dentro de las 24 horas siguientes a la llamada.",
+   "fuente": "demo"
+  },
+  {
+   "id": "he-2",
+   "sujeto": "amara",
+   "tipo": "precio",
+   "vigente": true,
+   "fecha": "2026-11-26",
+   "confianza": "alta",
+   "texto": "Ruta regulatoria: precio cerrado, 50 % al iniciar y 50 % contra entrega.",
+   "fuente": "demo"
+  },
+  {
+   "id": "he-3",
+   "sujeto": "agroinsumos-del-sur",
+   "tipo": "objecion",
+   "vigente": true,
+   "fecha": "2026-12-03",
+   "confianza": "alta",
+   "texto": "«Igual tengo que revisar todo»: valora la trazabilidad, no la velocidad.",
+   "fuente": "demo"
+  },
+  {
+   "id": "he-4",
+   "sujeto": "mercado",
+   "tipo": "aprendizaje",
+   "vigente": true,
+   "fecha": "2026-11-28",
+   "confianza": "media",
+   "texto": "En startups decide el fundador; en empresas medianas, el gerente general.",
+   "fuente": "demo"
+  }
+ ],
+ "prospectos": [
+  {
+   "id": "titular-uno",
+   "nombre": "Titular Uno S.A.C.",
+   "lista": "Titulares",
+   "pais": "Perú",
+   "segmento": "peruana-mediana",
+   "registros": 58,
+   "personas": [],
+   "notas": "Cinco altas en 12 meses."
+  },
+  {
+   "id": "titular-dos",
+   "nombre": "Titular Dos S.A.",
+   "lista": "Titulares",
+   "pais": "Perú",
+   "segmento": "peruana-mediana",
+   "registros": 21,
+   "personas": [],
+   "notas": "Registra sin importar."
+  }
+ ],
+ "plan": [
+  {
+   "id": "principal",
+   "titulo": "Plan comercial de 90 días (ejemplo)",
+   "inicio": "2026-11-29",
+   "resumen": "Plan de ejemplo: tres tramos de trabajo comercial sobre un segmento.",
+   "segmentos_meta": [
+    "startup-biotech"
+   ],
+   "metas": [
+    {
+     "clave": "contactadas",
+     "nombre": "Startups contactadas",
+     "meta": 30
+    },
+    {
+     "clave": "llamadas",
+     "nombre": "Llamadas con fundadores",
+     "meta": 10
+    },
+    {
+     "clave": "propuestas",
+     "nombre": "Propuestas enviadas",
+     "meta": 6
+    },
+    {
+     "clave": "ventas",
+     "nombre": "Ventas",
+     "meta": 4
+    },
+    {
+     "clave": "ingreso",
+     "nombre": "Ventas cerradas",
+     "meta": 8000,
+     "meta_texto": "US$ 8,000"
+    }
+   ],
+   "semanas": [
+    {
+     "n": 1,
+     "desde": "2026-12-03",
+     "hasta": "2026-12-09",
+     "foco": "Oferta y primeros mensajes",
+     "entregable": "Oferta en una página",
+     "decision": null
+    },
+    {
+     "n": 2,
+     "desde": "2026-12-10",
+     "hasta": "2026-12-16",
+     "foco": "Material",
+     "entregable": "Caso listo",
+     "decision": null
+    },
+    {
+     "n": 3,
+     "desde": "2026-12-17",
+     "hasta": "2026-12-23",
+     "foco": "Primeras llamadas",
+     "entregable": "3 llamadas",
+     "decision": null
+    }
+   ],
+   "precios": [
+    {
+     "producto": "Ruta regulatoria",
+     "precio": "US$ 900",
+     "incluye": "Informe en 10 días hábiles."
+    }
+   ],
+   "cadencia": [
+    {
+     "dia": "0",
+     "que": "Resumen de 5 líneas con el siguiente paso.",
+     "canal": "Correo",
+     "objetivo": "Que quede por escrito"
+    }
+   ],
+   "reglas": [
+    "Ninguna reunión termina sin la siguiente agendada."
+   ],
+   "intocables": [],
+   "segmentos": [],
+   "oferta": []
+  }
+ ],
+ "eventos": [
+  {
+   "id": "ev-0",
+   "ts": "2026-12-06T09:00:00.000000-05:00",
+   "actor": "carga",
+   "accion": "cargó",
+   "entidad": "crm",
+   "entidad_id": "demo",
+   "empresa_id": null,
+   "resumen": "Datos de ejemplo cargados"
+  }
+ ]
+}

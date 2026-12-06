@@ -1,0 +1,8 @@
+privado
+.venv
+.git
+tests
+docs
+scripts
+.demo_local.json
+__pycache__

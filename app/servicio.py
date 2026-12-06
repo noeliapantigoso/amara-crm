@@ -1,0 +1,456 @@
+"""Reglas del CRM. La pantalla (API) y el agente (MCP) pasan por aquí.
+
+Toda escritura deja un evento con su autor (`noelia` desde la pantalla,
+`agente` desde MCP): es lo que la pestaña Actividad muestra en vivo.
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+import uuid
+from datetime import date, datetime, timedelta, timezone
+
+from .almacen import Almacen
+
+LIMA = timezone(timedelta(hours=-5))
+
+ETAPAS = ["identificado", "contactado", "demo", "decisor", "propuesta",
+          "negociacion", "ganado", "perdido", "pausado"]
+ETAPAS_ABIERTAS = ETAPAS[:6]
+SEGMENTOS = ["startup-biotech", "peruana-chica", "peruana-mediana", "consultor",
+             "fabricante-extranjero", "multinacional", "fondo", "distribuidor", "otro"]
+TIPOS_HECHO = ["dolor", "objecion", "preferencia", "precio", "decision", "competidor",
+               "aprendizaje", "regla", "riesgo", "oportunidad"]
+TIPOS_INTERACCION = ["reunion", "llamada", "whatsapp", "correo", "linkedin",
+                     "propuesta", "interna", "nota"]
+
+
+class ErrorCRM(ValueError):
+    pass
+
+
+def ahora() -> str:
+    return datetime.now(LIMA).isoformat(timespec="seconds")
+
+
+def hoy() -> str:
+    return datetime.now(LIMA).date().isoformat()
+
+
+def slug(texto: str) -> str:
+    t = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-")[:60] or "sin-nombre"
+
+
+def _plano(texto) -> str:
+    t = unicodedata.normalize("NFKD", str(texto or "")).encode("ascii", "ignore").decode()
+    return t.lower()
+
+
+def _nuevo_id(prefijo: str) -> str:
+    return f"{prefijo}-{datetime.now(LIMA):%y%m%d%H%M%S}-{uuid.uuid4().hex[:5]}"
+
+
+class CRM:
+    def __init__(self, almacen: Almacen) -> None:
+        self.a = almacen
+
+    # ------------------------------------------------------------------ base
+    def _evento(self, actor: str, accion: str, entidad: str, id_: str, resumen: str,
+                empresa_id: str | None = None) -> None:
+        eid = _nuevo_id("ev")
+        self.a.guardar("eventos", eid, {
+            "ts": datetime.now(LIMA).isoformat(timespec="microseconds"), "actor": actor, "accion": accion, "entidad": entidad,
+            "entidad_id": id_, "empresa_id": empresa_id, "resumen": resumen,
+        })
+
+    def _empresa(self, id_: str) -> dict:
+        e = self.a.obtener("empresas", id_)
+        if not e:
+            raise ErrorCRM(f"No existe la empresa '{id_}'. Usa buscar() para hallar su id.")
+        return e
+
+    def _nombre(self, empresa_id: str | None) -> str:
+        if not empresa_id:
+            return ""
+        e = self.a.obtener("empresas", empresa_id)
+        return e["nombre"] if e else empresa_id
+
+    # -------------------------------------------------------------- empresas
+    def guardar_empresa(self, actor: str, datos: dict) -> dict:
+        """Crea la empresa o actualiza los campos que vienen."""
+        datos = {k: v for k, v in datos.items() if v is not None}
+        id_ = datos.pop("id", None) or slug(datos.get("nombre", ""))
+        if "etapa" in datos and datos["etapa"] not in ETAPAS:
+            raise ErrorCRM(f"Etapa inválida. Opciones: {', '.join(ETAPAS)}")
+        previa = self.a.obtener("empresas", id_)
+        if previa is None:
+            if not datos.get("nombre"):
+                raise ErrorCRM("Para crear una empresa hace falta el nombre.")
+            doc = {"tipo": "prospecto", "segmento": "otro", "etapa": "identificado",
+                   "productos_interes": [], "creado": ahora(), **datos}
+            accion, resumen = "creó", f"Nueva empresa: {datos['nombre']}"
+        else:
+            doc = {**previa, **datos}
+            cambios = [k for k, v in datos.items() if previa.get(k) != v]
+            if not cambios:
+                return previa
+            accion = "actualizó"
+            if "etapa" in cambios:
+                resumen = f"{previa['nombre']}: {previa.get('etapa')} → {datos['etapa']}"
+                doc["etapa_desde"] = hoy()
+            elif "proximo_paso" in cambios:
+                resumen = f"{previa['nombre']}: próximo paso → {datos['proximo_paso']}"
+            else:
+                resumen = f"{previa['nombre']}: cambió {', '.join(cambios)}"
+        doc["actualizado"] = ahora()
+        doc = self.a.guardar("empresas", id_, doc)
+        self._evento(actor, accion, "empresa", id_, resumen, id_)
+        return doc
+
+    def mover_etapa(self, actor: str, empresa_id: str, etapa: str, motivo: str = "") -> dict:
+        self._empresa(empresa_id)
+        doc = self.guardar_empresa(actor, {"id": empresa_id, "etapa": etapa})
+        if motivo:
+            self.registrar_interaccion(actor, {
+                "tipo": "nota", "empresa_ids": [empresa_id],
+                "titulo": f"Pasa a {etapa}", "resumen": motivo})
+        return doc
+
+    def ficha_empresa(self, empresa_id: str) -> dict:
+        """Todo lo que se sabe de una empresa: el contexto que usa el agente."""
+        e = self._empresa(empresa_id)
+        de = lambda col, campo="empresa_id": [  # noqa: E731
+            d for d in self.a.listar(col) if d.get(campo) == empresa_id]
+        inter = [i for i in self.a.listar("interacciones")
+                 if empresa_id in (i.get("empresa_ids") or [])]
+        inter.sort(key=lambda i: i.get("fecha") or "", reverse=True)
+        hechos = [h for h in self.a.listar("hechos")
+                  if h.get("sujeto") == empresa_id and h.get("vigente", True)]
+        return {
+            "empresa": e, "contactos": de("contactos"), "interacciones": inter,
+            "tareas": sorted(de("tareas"), key=lambda t: (t.get("hecha", False), t.get("fecha") or "9")),
+            "propuestas": de("propuestas"), "hechos": hechos,
+        }
+
+    # ------------------------------------------------------------- contactos
+    def guardar_contacto(self, actor: str, datos: dict) -> dict:
+        datos = {k: v for k, v in datos.items() if v is not None}
+        id_ = datos.pop("id", None)
+        if id_:
+            previa = self.a.obtener("contactos", id_)
+            if not previa:
+                raise ErrorCRM(f"No existe el contacto '{id_}'.")
+            doc = {**previa, **datos}
+            accion = "actualizó"
+        else:
+            if not datos.get("nombre"):
+                raise ErrorCRM("El contacto necesita nombre.")
+            if datos.get("empresa_id"):
+                self._empresa(datos["empresa_id"])
+            id_ = _nuevo_id("ct")
+            doc = {"creado": ahora(), **datos}
+            accion = "creó"
+        doc = self.a.guardar("contactos", id_, doc)
+        self._evento(actor, accion, "contacto", id_,
+                     f"Contacto {doc['nombre']} ({self._nombre(doc.get('empresa_id'))})",
+                     doc.get("empresa_id"))
+        return doc
+
+    # ---------------------------------------------------------- interacciones
+    def registrar_interaccion(self, actor: str, datos: dict) -> dict:
+        """Reunión, llamada, correo, mensaje o nota. Sus pendientes se vuelven tareas."""
+        tipo = datos.get("tipo") or "nota"
+        if tipo not in TIPOS_INTERACCION:
+            raise ErrorCRM(f"Tipo inválido. Opciones: {', '.join(TIPOS_INTERACCION)}")
+        empresas = datos.get("empresa_ids") or []
+        for e in empresas:
+            if e != "amara":
+                self._empresa(e)
+        id_ = _nuevo_id("in")
+        pendientes = datos.get("pendientes") or []
+        doc = {
+            "fecha": datos.get("fecha") or hoy(), "tipo": tipo, "empresa_ids": empresas,
+            "participantes": datos.get("participantes") or [],
+            "titulo": datos.get("titulo") or tipo.capitalize(),
+            "resumen": datos.get("resumen") or "", "acuerdos": datos.get("acuerdos") or [],
+            "pendientes": pendientes, "fuente": datos.get("fuente"), "creado": ahora(),
+        }
+        doc = self.a.guardar("interacciones", id_, doc)
+        for e in empresas:
+            emp = self.a.obtener("empresas", e)
+            if emp and (emp.get("ultima_interaccion") or "") < doc["fecha"]:
+                self.a.guardar("empresas", e, {**emp, "ultima_interaccion": doc["fecha"]})
+        principal = next((e for e in empresas if e != "amara"), None)
+        self._evento(actor, "registró", "interaccion", id_,
+                     f"{tipo.capitalize()}: {doc['titulo']}"
+                     + (f" ({self._nombre(principal)})" if principal else ""), principal)
+        for p in pendientes:
+            texto = p.get("texto") if isinstance(p, dict) else str(p)
+            if not texto:
+                continue
+            self.guardar_tarea(actor, {
+                "texto": texto, "empresa_id": principal,
+                "responsable": (p.get("responsable") if isinstance(p, dict) else None) or "amara",
+                "fecha": p.get("fecha") if isinstance(p, dict) else None,
+                "origen": id_})
+        return doc
+
+    # ---------------------------------------------------------------- tareas
+    def guardar_tarea(self, actor: str, datos: dict) -> dict:
+        datos = {k: v for k, v in datos.items() if v is not None}
+        id_ = datos.pop("id", None)
+        if id_:
+            previa = self.a.obtener("tareas", id_)
+            if not previa:
+                raise ErrorCRM(f"No existe la tarea '{id_}'.")
+            doc = {**previa, **datos}
+            if datos.get("hecha") and not previa.get("hecha"):
+                doc["hecha_el"] = hoy()
+                accion = "completó"
+            elif "hecha" in datos and not datos["hecha"] and previa.get("hecha"):
+                doc.pop("hecha_el", None)
+                accion = "reabrió"
+            else:
+                accion = "actualizó"
+        else:
+            if not datos.get("texto"):
+                raise ErrorCRM("La tarea necesita texto.")
+            id_ = _nuevo_id("ta")
+            doc = {"hecha": False, "responsable": "amara", "creado": ahora(), **datos}
+            accion = "creó"
+        doc = self.a.guardar("tareas", id_, doc)
+        self._evento(actor, accion, "tarea", id_, f"Tarea: {doc['texto'][:110]}",
+                     doc.get("empresa_id"))
+        return doc
+
+    # ------------------------------------------------------------ propuestas
+    def guardar_propuesta(self, actor: str, datos: dict) -> dict:
+        datos = {k: v for k, v in datos.items() if v is not None}
+        id_ = datos.pop("id", None)
+        if id_:
+            previa = self.a.obtener("propuestas", id_)
+            if not previa:
+                raise ErrorCRM(f"No existe la propuesta '{id_}'.")
+            doc, accion = {**previa, **datos}, "actualizó"
+        else:
+            self._empresa(datos.get("empresa_id") or "")
+            id_ = _nuevo_id("pr")
+            doc = {"estado": "borrador", "fecha": hoy(), "creado": ahora(), **datos}
+            accion = "registró"
+        doc = self.a.guardar("propuestas", id_, doc)
+        self._evento(actor, accion, "propuesta", id_,
+                     f"Propuesta {doc.get('estado')}: {doc.get('titulo') or ''} "
+                     f"({self._nombre(doc.get('empresa_id'))})", doc.get("empresa_id"))
+        return doc
+
+    # --------------------------------------------------------------- memoria
+    def recordar(self, actor: str, datos: dict) -> dict:
+        """Guarda un hecho. Si `reemplaza` trae el id de otro, ese deja de estar vigente."""
+        tipo = datos.get("tipo") or "aprendizaje"
+        if tipo not in TIPOS_HECHO:
+            raise ErrorCRM(f"Tipo inválido. Opciones: {', '.join(TIPOS_HECHO)}")
+        sujeto = datos.get("sujeto") or "amara"
+        if sujeto not in ("amara", "mercado"):
+            self._empresa(sujeto)
+        if not datos.get("texto"):
+            raise ErrorCRM("El hecho necesita texto.")
+        id_ = _nuevo_id("he")
+        doc = {"sujeto": sujeto, "tipo": tipo, "texto": datos["texto"],
+               "fecha": datos.get("fecha") or hoy(), "fuente": datos.get("fuente"),
+               "confianza": datos.get("confianza") or "media", "vigente": True,
+               "creado": ahora(), "generado_por": actor}
+        if actor != "agente":  # lo que escribe la persona nace revisado
+            doc["verificado"] = {"por": actor, "el": ahora()}
+        viejo_id = datos.get("reemplaza")
+        if viejo_id:
+            viejo = self.a.obtener("hechos", viejo_id)
+            if viejo:
+                self.a.guardar("hechos", viejo_id, {**viejo, "vigente": False,
+                                                     "reemplazado_por": id_})
+                doc["reemplaza"] = viejo_id
+        doc = self.a.guardar("hechos", id_, doc)
+        self._evento(actor, "recordó", "hecho", id_, f"Memoria ({tipo}): {doc['texto'][:110]}",
+                     sujeto if sujeto not in ("amara", "mercado") else None)
+        return doc
+
+    def verificar(self, actor: str, hecho_id: str) -> dict:
+        """Una persona confirma un hecho: sube su nivel de confianza."""
+        h = self.a.obtener("hechos", hecho_id)
+        if not h:
+            raise ErrorCRM(f"No existe el hecho '{hecho_id}'.")
+        doc = self.a.guardar("hechos", hecho_id, {
+            **h, "verificado": {"por": actor, "el": ahora()}, "confianza": "alta"})
+        self._evento(actor, "confirmó", "hecho", hecho_id, f"Confirmado: {h['texto'][:100]}",
+                     h["sujeto"] if h["sujeto"] not in ("amara", "mercado") else None)
+        return doc
+
+    def olvidar(self, actor: str, hecho_id: str, motivo: str = "") -> dict:
+        h = self.a.obtener("hechos", hecho_id)
+        if not h:
+            raise ErrorCRM(f"No existe el hecho '{hecho_id}'.")
+        doc = self.a.guardar("hechos", hecho_id, {**h, "vigente": False, "motivo_baja": motivo})
+        self._evento(actor, "retiró", "hecho", hecho_id, f"Ya no vigente: {h['texto'][:100]}")
+        return doc
+
+    def buscar_memoria(self, consulta: str = "", sujeto: str | None = None,
+                       tipo: str | None = None, limite: int = 40) -> list[dict]:
+        palabras = [p for p in _plano(consulta).split() if len(p) > 2]
+        salida = []
+        for h in self.a.listar("hechos"):
+            if not h.get("vigente", True):
+                continue
+            if sujeto and h.get("sujeto") != sujeto:
+                continue
+            if tipo and h.get("tipo") != tipo:
+                continue
+            texto = _plano(h.get("texto")) + " " + _plano(h.get("sujeto"))
+            puntos = sum(1 for p in palabras if p in texto)
+            if palabras and not puntos:
+                continue
+            salida.append((puntos, h.get("fecha") or "", h))
+        salida.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        return [h for _, _, h in salida[:limite]]
+
+    # -------------------------------------------------------------- búsqueda
+    def buscar(self, consulta: str, limite: int = 25) -> list[dict]:
+        palabras = [p for p in _plano(consulta).split() if len(p) > 1]
+        if not palabras:
+            return []
+        campos = {
+            "empresas": ("nombre", "descripcion", "notas", "proximo_paso", "pais", "sector"),
+            "contactos": ("nombre", "cargo", "email", "notas"),
+            "interacciones": ("titulo", "resumen"),
+            "propuestas": ("titulo", "resumen"),
+            "prospectos": ("nombre", "notas"),
+        }
+        salida = []
+        for col, cs in campos.items():
+            for d in self.a.listar(col):
+                texto = " ".join(_plano(d.get(c)) for c in cs)
+                titulo = _plano(d.get("nombre") or d.get("titulo"))
+                puntos = sum((3 if p in titulo else 1) for p in palabras if p in texto)
+                if puntos:
+                    salida.append((puntos, {
+                        "coleccion": col, "id": d["id"],
+                        "titulo": d.get("nombre") or d.get("titulo"),
+                        "empresa_id": d.get("empresa_id") or (d["id"] if col == "empresas" else None)
+                        or ((d.get("empresa_ids") or [None])[0]),
+                        "extracto": (d.get("descripcion") or d.get("resumen") or d.get("notas") or "")[:220],
+                    }))
+        salida.sort(key=lambda x: x[0], reverse=True)
+        return [d for _, d in salida[:limite]]
+
+    # ------------------------------------------------------------------ plan
+    def plan(self) -> dict:
+        return self.a.obtener("plan", "principal") or {}
+
+    def semana_actual(self) -> dict | None:
+        h = hoy()
+        semanas = self.plan().get("semanas") or []
+        for s in semanas:
+            if s["desde"] <= h <= s["hasta"]:
+                return s
+        return None
+
+    def metricas_plan(self) -> dict:
+        """Avance contra las metas del plan, calculado con los datos del CRM."""
+        plan = self.plan()
+        inicio = plan.get("inicio") or "0000"
+        empresas = self.a.listar("empresas")
+        foco = [e for e in empresas if e.get("segmento") in (plan.get("segmentos_meta") or [])]
+        orden = {e: i for i, e in enumerate(ETAPAS)}
+        contactadas = [e for e in foco if e.get("etapa") not in ("identificado", "pausado")]
+        ids_foco = {e["id"] for e in foco}
+        llamadas = [i for i in self.a.listar("interacciones")
+                    if i.get("tipo") in ("reunion", "llamada") and (i.get("fecha") or "") >= inicio
+                    and ids_foco & set(i.get("empresa_ids") or [])]
+        props = [p for p in self.a.listar("propuestas")
+                 if (p.get("fecha") or "") >= inicio and p.get("estado") != "borrador"]
+        ganadas = [p for p in self.a.listar("propuestas")
+                   if p.get("estado") == "aceptada" and (p.get("fecha") or "") >= inicio]
+        tareas = [t for t in self.a.listar("tareas") if t.get("semana_plan")]
+        valores = {
+            "contactadas": len(contactadas), "llamadas": len(llamadas),
+            "propuestas": len(props), "ventas": len(ganadas),
+            "ingreso": sum(p.get("monto") or 0 for p in ganadas if (p.get("moneda") or "USD") == "USD"),
+        }
+        metas = [dict(m, valor=valores.get(m["clave"], 0)) for m in plan.get("metas") or []]
+        abiertas = [e for e in empresas if e.get("etapa") in ETAPAS_ABIERTAS]
+        return {
+            "metas": metas,
+            "acciones": {"hechas": sum(1 for t in tareas if t.get("hecha")), "total": len(tareas)},
+            "pipeline": {et: sum(1 for e in abiertas if e.get("etapa") == et)
+                         for et in ETAPAS_ABIERTAS},
+            "con_decisor": sum(1 for e in empresas if orden.get(e.get("etapa"), 0) >= orden["decisor"]
+                               and e.get("etapa") in ETAPAS_ABIERTAS),
+        }
+
+    def que_toca(self) -> dict:
+        """Lo que hay que mover hoy: vencidos, tareas y la semana del plan."""
+        h = hoy()
+        limite = (date.fromisoformat(h) + timedelta(days=7)).isoformat()
+        empresas = [e for e in self.a.listar("empresas") if e.get("etapa") in ETAPAS_ABIERTAS]
+        vencidos = sorted(
+            [e for e in empresas if e.get("fecha_proximo_paso") and e["fecha_proximo_paso"] <= h],
+            key=lambda e: e["fecha_proximo_paso"])
+        sin_paso = [e for e in empresas
+                    if e.get("etapa") != "identificado" and not e.get("proximo_paso")]
+        frias = []
+        for e in empresas:
+            if e.get("etapa") in ("identificado",):
+                continue
+            ult = e.get("ultima_interaccion")
+            if ult and (date.fromisoformat(h) - date.fromisoformat(ult[:10])).days >= 14:
+                frias.append(dict(e, dias_sin_contacto=(date.fromisoformat(h) - date.fromisoformat(ult[:10])).days))
+        frias.sort(key=lambda e: -e["dias_sin_contacto"])
+        tareas = [t for t in self.a.listar("tareas") if not t.get("hecha")
+                  and t.get("responsable", "amara") != "contraparte"]
+        semana = self.semana_actual()
+        de_semana = [t for t in tareas if semana and t.get("semana_plan") == semana["n"]]
+        con_fecha = sorted([t for t in tareas if t.get("fecha") and t["fecha"] <= limite
+                            and not t.get("semana_plan")], key=lambda t: t["fecha"])
+        mini = lambda e: {k: e.get(k) for k in (  # noqa: E731
+            "id", "nombre", "etapa", "proximo_paso", "fecha_proximo_paso",
+            "ultima_interaccion", "dias_sin_contacto") if e.get(k) is not None}
+        nombre = lambda t: dict(t, empresa=self._nombre(t.get("empresa_id")))  # noqa: E731
+        return {
+            "hoy": h, "semana": semana,
+            "pasos_vencidos": [mini(e) for e in vencidos],
+            "sin_proximo_paso": [mini(e) for e in sin_paso],
+            "sin_contacto_14_dias": [mini(e) for e in frias],
+            "tareas_semana_plan": [nombre(t) for t in de_semana],
+            "tareas_proximas": [nombre(t) for t in con_fecha],
+            "tareas_sin_fecha": len([t for t in tareas if not t.get("fecha") and not t.get("semana_plan")]),
+        }
+
+    # --------------------------------------------------------------- lectura
+    def estado(self) -> dict:
+        """Todo lo que pinta la pantalla."""
+        ev = sorted(self.a.listar("eventos"), key=lambda e: e["ts"], reverse=True)
+        return {
+            "empresas": self.a.listar("empresas"), "contactos": self.a.listar("contactos"),
+            "interacciones": self.a.listar("interacciones"),
+            "propuestas": self.a.listar("propuestas"), "tareas": self.a.listar("tareas"),
+            "hechos": self.a.listar("hechos"), "prospectos": self.a.listar("prospectos"),
+            "plan": self.plan(), "eventos": ev[:200],
+            "metricas": self.metricas_plan(), "toca": self.que_toca(),
+            "catalogos": {"etapas": ETAPAS, "segmentos": SEGMENTOS, "tipos_hecho": TIPOS_HECHO,
+                          "tipos_interaccion": TIPOS_INTERACCION},
+        }
+
+    def ultimo_evento(self) -> str:
+        ev = self.a.listar("eventos")
+        return max((e["ts"] for e in ev), default="")
+
+    def resumen_pipeline(self) -> dict:
+        por_etapa: dict[str, list] = {e: [] for e in ETAPAS}
+        for e in self.a.listar("empresas"):
+            if e.get("tipo") not in ("prospecto", "cliente"):
+                continue
+            por_etapa.setdefault(e.get("etapa") or "identificado", []).append({
+                "id": e["id"], "nombre": e["nombre"], "segmento": e.get("segmento"),
+                "proximo_paso": e.get("proximo_paso"), "fecha": e.get("fecha_proximo_paso"),
+                "monto": e.get("monto_estimado")})
+        return {"por_etapa": {k: v for k, v in por_etapa.items() if v},
+                "metricas": self.metricas_plan()}

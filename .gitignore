@@ -1,0 +1,9 @@
+# Datos reales: nunca al repositorio
+privado/
+.demo_local.json
+*.env
+.env*
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store

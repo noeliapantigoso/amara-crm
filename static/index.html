@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Amara Labs · CRM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/estilos.css?v=1">
+</head>
+<body>
+<div id="entrada" class="entrada" hidden>
+  <form id="form-entrada" class="entrada-caja">
+    <div class="marca"><span class="hoja"></span>Amara Labs <em>CRM</em></div>
+    <label for="clave">Clave</label>
+    <input id="clave" type="password" autocomplete="current-password" required>
+    <button class="btn primario" type="submit">Entrar</button>
+    <p id="entrada-error" class="error" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <aside class="lado">
+    <div class="marca"><span class="hoja"></span>Amara Labs <em>CRM</em></div>
+    <nav id="nav" aria-label="Secciones"></nav>
+    <div class="lado-pie">
+      <div class="vivo" id="vivo" title="La pantalla se actualiza sola cuando el agente escribe"><i></i> En vivo</div>
+      <button class="enlace" id="salir" type="button">Salir</button>
+    </div>
+  </aside>
+  <main>
+    <header class="barra">
+      <h1 id="titulo"></h1>
+      <div class="barra-der">
+        <div class="buscador">
+          <input id="buscar" type="search" placeholder="Buscar empresa, persona, reunión…" aria-label="Buscar">
+          <div id="resultados" class="resultados" hidden></div>
+        </div>
+        <button class="btn" id="nueva-nota" type="button">+ Registrar</button>
+        <button class="btn primario" id="nueva-empresa" type="button">+ Empresa</button>
+      </div>
+    </header>
+    <section id="vista" tabindex="-1"></section>
+  </main>
+</div>
+
+<div id="velo" class="velo" hidden></div>
+<aside id="cajon" class="cajon" hidden aria-label="Detalle"></aside>
+<div id="modal" class="modal" hidden role="dialog" aria-modal="true"></div>
+<div id="avisos" class="avisos" aria-live="polite"></div>
+<script src="/static/app.js?v=2"></script>
+</body>
+</html>

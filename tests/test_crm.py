@@ -1,0 +1,103 @@
+import json
+
+from starlette.testclient import TestClient
+
+from app.almacen import AlmacenMemoria
+from app.servicio import CRM, ErrorCRM
+
+
+def nuevo():
+    return CRM(AlmacenMemoria())
+
+
+def test_empresa_etapa_y_evento():
+    c = nuevo()
+    e = c.guardar_empresa("noelia", {"nombre": "Bio Ejemplo S.A."})
+    assert e["id"] == "bio-ejemplo-s-a" and e["etapa"] == "identificado"
+    c.mover_etapa("agente", e["id"], "demo", "Vieron la demo")
+    ficha = c.ficha_empresa(e["id"])
+    assert ficha["empresa"]["etapa"] == "demo"
+    assert ficha["interacciones"][0]["titulo"] == "Pasa a demo"
+    assert any(ev["actor"] == "agente" for ev in c.a.listar("eventos"))
+
+
+def test_pendientes_se_vuelven_tareas():
+    c = nuevo()
+    c.guardar_empresa("noelia", {"nombre": "Acme"})
+    c.registrar_interaccion("agente", {
+        "tipo": "reunion", "titulo": "Demo", "resumen": "x", "empresa_ids": ["acme"],
+        "fecha": "2026-12-01",
+        "pendientes": [{"texto": "Enviar propuesta", "fecha": "2026-12-02"}]})
+    t = c.a.listar("tareas")
+    assert len(t) == 1 and t[0]["empresa_id"] == "acme"
+    assert c.a.obtener("empresas", "acme")["ultima_interaccion"] == "2026-12-01"
+    c.guardar_tarea("noelia", {"id": t[0]["id"], "hecha": True})
+    assert c.a.listar("tareas")[0]["hecha_el"]
+
+
+def test_memoria_reemplazo():
+    c = nuevo()
+    a = c.recordar("agente", {"texto": "El dossier cuesta 300", "tipo": "precio"})
+    b = c.recordar("agente", {"texto": "El dossier cuesta 600", "tipo": "precio",
+                              "reemplaza": a["id"]})
+    vigentes = c.buscar_memoria("dossier")
+    assert [h["id"] for h in vigentes] == [b["id"]]
+
+
+def test_errores():
+    c = nuevo()
+    for f in (lambda: c.ficha_empresa("nada"),
+              lambda: c.guardar_empresa("x", {"nombre": "A", "etapa": "inventada"}),
+              lambda: c.recordar("x", {"texto": "t", "sujeto": "no-existe"})):
+        try:
+            f()
+            assert False
+        except ErrorCRM:
+            pass
+
+
+def test_api_y_mcp(monkeypatch, tmp_path):
+    monkeypatch.setenv("CRM_ARCHIVO", str(tmp_path / "d.json"))
+    monkeypatch.setenv("CRM_CLAVE", "secreta")
+    monkeypatch.setenv("CRM_TOKEN_MCP", "t" * 32)
+    import importlib
+    import app.main as m
+    m = importlib.reload(m)
+    with TestClient(m.app, base_url="https://crm.example.run.app") as cl:
+        assert cl.get("/api/estado").status_code == 401
+        assert cl.post("/api/entrar", json={"clave": "secreta"}).status_code == 200
+        assert cl.post("/api/empresas", json={"nombre": "Acme"}).json()["id"] == "acme"
+        cab = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
+        llamada = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                   "params": {"name": "mover_etapa",
+                              "arguments": {"empresa_id": "acme", "etapa": "contactado"}}}
+        assert cl.post("/mcp", json=llamada, headers=cab).status_code == 401
+        r = cl.post("/mcp/" + "t" * 32, json=llamada, headers=cab)
+        assert r.status_code == 200, r.text
+        r2 = cl.post("/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+                     headers={**cab, "Authorization": "Bearer " + "t" * 32})
+        assert r2.status_code == 200 and "que_toca_hoy" in r2.text
+        est = cl.get("/api/estado").json()
+        assert est["empresas"][0]["etapa"] == "contactado"
+        assert est["eventos"][0]["actor"] == "agente"
+
+
+def test_okf_bundle():
+    import re
+    from app import okf
+    c = nuevo()
+    c.guardar_empresa("noelia", {"nombre": "Acme", "descripcion": "Prueba"})
+    c.guardar_contacto("noelia", {"nombre": "Ana Pérez", "empresa_id": "acme"})
+    h = c.recordar("agente", {"sujeto": "acme", "tipo": "objecion", "texto": "Caro", "fuente": "llamada.txt"})
+    c.recordar("noelia", {"tipo": "regla", "texto": "Propuestas en 24 horas"})
+    b = okf.generar(c)
+    emp = b["empresas/acme.md"]
+    assert emp.startswith("---\ntype: \"Empresa\"") and "[^f1]: llamada.txt" in emp
+    assert "verified" not in emp                       # lo escribió el agente y nadie lo revisó
+    assert "verified" in b["amara/reglas.md"]          # lo escribió una persona
+    c.verificar("noelia", h["id"])
+    assert '"human:noelia"' in okf.generar(c)["empresas/acme.md"]
+    for texto in b.values():                           # todo enlace interno apunta a un concepto
+        for destino in re.findall(r"\]\((/[^)]+\.md)\)", texto):
+            assert destino[1:] in b, destino
+    assert "index.md" in b and "log.md" in b
