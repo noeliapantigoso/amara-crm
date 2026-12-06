@@ -2,6 +2,18 @@
 
 Un CRM comercial pensado para que lo opere un agente y lo supervise una persona.
 
+Es lo que uso para llevar mi empresa, [Amara Labs](https://amaralabs.io). Lo conecto
+a mis reuniones (un transcriptor local que también habla MCP) y a la información de
+la empresa —propuestas, plan comercial, lista de prospectos— y Claude gestiona el
+CRM por mí: registra cada conversación, mueve las etapas, crea los pendientes y
+recuerda lo que aprende de cada cliente. Yo reviso y decido.
+
+Llevo un tiempo trabajando así y lo publico para que otros founders con la misma
+infraestructura (una suscripción de Claude y una cuenta de Google Cloud) lo puedan
+usar tal cual: no hay modelo que pagar en el servidor ni servicios de terceros.
+Este repositorio trae solo el código y datos inventados; los datos de mi empresa
+no están aquí.
+
 - **Pantalla**: pipeline, empresas, plan comercial de 90 días, propuestas, memoria y
   actividad en vivo.
 - **Servidor MCP**: Claude (Claude Code o claude.ai) lee y escribe el CRM con
@@ -74,3 +86,7 @@ viven en la base; la carpeta `privado/` está en `.gitignore`.
 ```bash
 .venv/bin/pip install pytest httpx && .venv/bin/python -m pytest -q
 ```
+
+## Licencia
+
+MIT. Úsalo, cámbialo y adáptalo a tu empresa.
