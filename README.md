@@ -1,66 +1,71 @@
 # Amara CRM
 
-Un CRM comercial pensado para que lo opere un agente y lo supervise una persona.
+A sales CRM built to be operated by an agent and supervised by a person.
 
-Es lo que uso para llevar mi empresa, [Amara Labs](https://amaralabs.io). Lo conecto
-a mis reuniones (un transcriptor local que también habla MCP) y a la información de
-la empresa —propuestas, plan comercial, lista de prospectos— y Claude gestiona el
-CRM por mí: registra cada conversación, mueve las etapas, crea los pendientes y
-recuerda lo que aprende de cada cliente. Yo reviso y decido.
+It is what I use to run my company, [Amara Labs](https://amaralabs.io). I connect
+it to my meetings (a local transcriber that also speaks MCP) and to the company's
+own information (proposals, the commercial plan, the prospect list), and Claude
+manages the CRM for me: it logs every conversation, moves deals between stages,
+creates the follow-ups and remembers what it learns about each client. I review
+and decide.
 
-Llevo un tiempo trabajando así y lo publico para que otros founders con la misma
-infraestructura (una suscripción de Claude y una cuenta de Google Cloud) lo puedan
-usar tal cual: no hay modelo que pagar en el servidor ni servicios de terceros.
-Este repositorio trae solo el código y datos inventados; los datos de mi empresa
-no están aquí.
+I have been working this way for a while and I am publishing it so other founders
+on the same infrastructure (a Claude subscription and a Google Cloud account) can
+use it as is: there is no model to pay for on the server and no third-party
+service. This repository contains only code and made-up data; my company's data
+is not here.
 
-- **Pantalla**: pipeline, empresas, plan comercial de 90 días, propuestas, memoria y
-  actividad en vivo.
-- **Servidor MCP**: Claude (Claude Code o claude.ai) lee y escribe el CRM con
-  herramientas de negocio: `que_toca_hoy`, `ver_empresa`, `registrar_interaccion`,
-  `mover_etapa`, `recordar`…
-- **Memoria**: hechos con sujeto, tipo, fuente, confianza y vigencia, exportables
-  como grafo en [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
-  (ejemplo en `datos_demo/okf/`). Ver [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
-- **Sin modelo en el servidor**: el razonamiento lo pone Claude desde la cuenta de
-  quien lo usa. El servidor solo guarda, valida y registra quién hizo qué.
+- **Screen**: pipeline, companies, 90-day commercial plan, proposals, memory and
+  live activity.
+- **MCP server**: Claude (Claude Code or claude.ai) reads and writes the CRM with
+  business-level tools: `que_toca_hoy` (what is due today), `ver_empresa`,
+  `registrar_interaccion`, `mover_etapa`, `recordar`…
+- **Memory**: facts with subject, type, source, confidence and validity, exportable
+  as a graph in [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
+  (example in `datos_demo/okf/`). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- **No model on the server**: the reasoning comes from Claude, on the account of
+  whoever uses it. The server only stores, validates and records who did what.
 
-Lo que haga el agente aparece en la pantalla en segundos, firmado y en otro color.
+Whatever the agent does shows up on screen within seconds, signed and in a
+different colour.
 
-## Probarlo en local
+The interface, the tool names and the identifiers in the code are in Spanish,
+because that is the language I sell in.
+
+## Try it locally
 
 ```bash
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/uvicorn app.main:app --port 8080
 ```
 
-Abre <http://localhost:8080>. Sin configuración arranca con datos inventados
-(`datos_demo/semilla.json`) en un archivo local, sin clave.
+Open <http://localhost:8080>. With no configuration it starts with made-up data
+(`datos_demo/semilla.json`) in a local file, with no password.
 
-Conectar Claude Code al MCP local:
+Connect Claude Code to the local MCP server:
 
 ```bash
 claude mcp add --transport http amara-crm http://localhost:8080/mcp
 ```
 
-Y luego, en Claude: «¿qué toca hoy?», «acabo de hablar con BioFrut Labs: aceptaron;
-regístralo y mueve la etapa».
+Then, in Claude: "what is due today?", "I just spoke with BioFrut Labs and they
+accepted; log it and move the stage".
 
-## Estructura
+## Layout
 
 ```
-app/almacen.py       Firestore o JSON local, misma interfaz
-app/servicio.py      reglas del CRM; única capa que escribe
-app/okf.py           memoria como bundle Open Knowledge Format
-app/mcp_servidor.py  herramientas MCP
-app/main.py          API de la pantalla, sesión y puerta del MCP
-static/              pantalla (HTML, CSS y JS sin dependencias)
-scripts/cargar.py    carga una semilla en el almacén
-datos_demo/          datos inventados
+app/almacen.py       Firestore or local JSON, same interface
+app/servicio.py      CRM rules; the only layer that writes
+app/okf.py           memory as an Open Knowledge Format bundle
+app/mcp_servidor.py  MCP tools
+app/main.py          screen API, session and the MCP gate
+static/              screen (HTML, CSS and JS, no dependencies)
+scripts/cargar.py    loads a seed file into the store
+datos_demo/          made-up data
 tests/               pytest
 ```
 
-## Desplegar (Google Cloud Run + Firestore)
+## Deploy (Google Cloud Run + Firestore)
 
 ```bash
 gcloud run deploy amara-crm --source . --region us-central1 --allow-unauthenticated \
@@ -69,24 +74,24 @@ gcloud run deploy amara-crm --source . --region us-central1 --allow-unauthentica
   --min-instances 0
 ```
 
-| Variable | Para qué |
+| Variable | Purpose |
 |---|---|
-| `CRM_ALMACEN=firestore` | Usa Firestore. Sin ella, un JSON local. |
-| `CRM_CLAVE` | Clave de la pantalla. |
-| `CRM_SECRETO` | Firma de la cookie de sesión. |
-| `CRM_TOKEN_MCP` | Token del MCP (`Authorization: Bearer …` o `/mcp/<token>`). |
+| `CRM_ALMACEN=firestore` | Use Firestore. Without it, a local JSON file. |
+| `CRM_CLAVE` | Password for the screen. |
+| `CRM_SECRETO` | Signs the session cookie. |
+| `CRM_TOKEN_MCP` | MCP token (`Authorization: Bearer …` or `/mcp/<token>`). |
 
-## Datos
+## Data
 
-El repositorio no contiene datos reales. Empresas, personas, reuniones y memoria
-viven en la base; la carpeta `privado/` está en `.gitignore`.
+The repository contains no real data. Companies, people, meetings and memory live
+in the database; the `privado/` folder is in `.gitignore`.
 
-## Pruebas
+## Tests
 
 ```bash
 .venv/bin/pip install pytest httpx && .venv/bin/python -m pytest -q
 ```
 
-## Licencia
+## License
 
-MIT. Úsalo, cámbialo y adáptalo a tu empresa.
+MIT. Use it, change it and adapt it to your company.
