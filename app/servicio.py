@@ -25,6 +25,11 @@ TIPOS_INTERACCION = ["reunion", "llamada", "whatsapp", "correo", "linkedin",
                      "propuesta", "interna", "nota"]
 
 
+CANALES = ["linkedin", "blog", "boletin", "otro"]
+ESTADOS_PUBLICACION = ["borrador", "por-aprobar", "cambios", "aprobada", "publicada", "descartada"]
+SOLO_PERSONA = ("aprobada", "publicada")  # el agente propone; aprobar y publicar es de una persona
+
+
 class ErrorCRM(ValueError):
     pass
 
@@ -244,6 +249,99 @@ class CRM:
                      f"({self._nombre(doc.get('empresa_id'))})", doc.get("empresa_id"))
         return doc
 
+    # ---------------------------------------------------------- publicaciones
+    @staticmethod
+    def _fuentes(valor) -> list[dict]:
+        """Cada fuente dice de dónde sale (`de`) y qué aporta al texto (`aporta`)."""
+        salida = []
+        for f in valor or []:
+            f = {"de": f} if isinstance(f, str) else dict(f)
+            de = str(f.get("de") or "").strip()
+            if de:
+                salida.append({"de": de, "aporta": str(f.get("aporta") or "").strip()})
+        return salida
+
+    def guardar_publicacion(self, actor: str, datos: dict) -> dict:
+        """Crea o edita el borrador de una publicación, con sus fuentes.
+
+        El agente solo propone: no puede dejarla aprobada ni publicada, y si
+        cambia el texto de una ya aprobada, vuelve a revisión.
+        """
+        datos = {k: v for k, v in datos.items() if v is not None}
+        id_ = datos.pop("id", None)
+        if "fuentes" in datos:
+            datos["fuentes"] = self._fuentes(datos["fuentes"])
+        estado = datos.get("estado")
+        if estado and estado not in ESTADOS_PUBLICACION:
+            raise ErrorCRM(f"Estado inválido. Opciones: {', '.join(ESTADOS_PUBLICACION)}")
+        if estado in SOLO_PERSONA:
+            raise ErrorCRM("Aprobar y marcar como publicada se hace desde la pantalla, "
+                           "con decidir_publicacion.")
+        if datos.get("canal") and datos["canal"] not in CANALES:
+            raise ErrorCRM(f"Canal inválido. Opciones: {', '.join(CANALES)}")
+        if id_:
+            previa = self.a.obtener("publicaciones", id_)
+            if not previa:
+                raise ErrorCRM(f"No existe la publicación '{id_}'.")
+            doc, accion = {**previa, **datos, "editado": ahora()}, "editó"
+            cambio_texto = "texto" in datos and datos["texto"] != previa.get("texto")
+            if cambio_texto and previa.get("estado") in SOLO_PERSONA and "estado" not in datos:
+                if previa["estado"] == "publicada":
+                    raise ErrorCRM("Ya está publicada: su texto no se cambia.")
+                doc["estado"] = "por-aprobar"
+                doc.pop("aprobado", None)
+        else:
+            if not str(datos.get("texto") or "").strip():
+                raise ErrorCRM("La publicación necesita texto.")
+            id_ = _nuevo_id("pu")
+            doc = {"canal": "linkedin", "estado": "borrador", "fuentes": [],
+                   "creado": ahora(), "creado_por": actor, **datos}
+            accion = "redactó"
+        if doc["estado"] == "por-aprobar" and not doc.get("fuentes"):
+            raise ErrorCRM("Para pedir aprobación hay que decir de dónde sale la información: "
+                           "al menos una fuente.")
+        doc = self.a.guardar("publicaciones", id_, doc)
+        self._evento(actor, accion, "publicacion", id_,
+                     f"Publicación ({doc['canal']}, {doc['estado']}): "
+                     f"{doc.get('titulo') or doc['texto'][:70]}")
+        return doc
+
+    def decidir_publicacion(self, actor: str, id_: str, decision: str,
+                            nota: str = "", url: str = "") -> dict:
+        """La revisión de una persona: aprobar, pedir cambios, descartar o marcar publicada."""
+        if actor == "agente":
+            raise ErrorCRM("Solo una persona decide sobre una publicación.")
+        p = self.a.obtener("publicaciones", id_)
+        if not p:
+            raise ErrorCRM(f"No existe la publicación '{id_}'.")
+        if decision == "aprobar":
+            doc = {**p, "estado": "aprobada", "aprobado": {"por": actor, "el": ahora()}}
+            verbo = "aprobó"
+        elif decision == "cambios":
+            if not nota.strip():
+                raise ErrorCRM("Escribe qué hay que cambiar.")
+            doc, verbo = {**p, "estado": "cambios"}, "pidió cambios en"
+            doc.pop("aprobado", None)
+        elif decision == "descartar":
+            doc, verbo = {**p, "estado": "descartada"}, "descartó"
+        elif decision == "publicada":
+            if p.get("estado") != "aprobada":
+                raise ErrorCRM("Primero hay que aprobarla.")
+            doc = {**p, "estado": "publicada", "publicado_el": ahora(), "url": url or p.get("url")}
+            verbo = "publicó"
+        else:
+            raise ErrorCRM("Decisión inválida. Opciones: aprobar, cambios, descartar, publicada.")
+        if nota.strip():
+            doc["nota_revision"] = nota.strip()
+        doc = self.a.guardar("publicaciones", id_, doc)
+        self._evento(actor, verbo, "publicacion", id_,
+                     f"Publicación {doc['estado']}: {p.get('titulo') or p['texto'][:70]}")
+        return doc
+
+    def listar_publicaciones(self, estado: str | None = None) -> list[dict]:
+        xs = [p for p in self.a.listar("publicaciones") if not estado or p.get("estado") == estado]
+        return sorted(xs, key=lambda p: p.get("editado") or p.get("creado") or "", reverse=True)
+
     # --------------------------------------------------------------- memoria
     def recordar(self, actor: str, datos: dict) -> dict:
         """Guarda un hecho. Si `reemplaza` trae el id de otro, ese deja de estar vigente."""
@@ -422,6 +520,17 @@ class CRM:
             "tareas_semana_plan": [nombre(t) for t in de_semana],
             "tareas_proximas": [nombre(t) for t in con_fecha],
             "tareas_sin_fecha": len([t for t in tareas if not t.get("fecha") and not t.get("semana_plan")]),
+            "publicaciones": self._publicaciones_pendientes(),
+        }
+
+    def _publicaciones_pendientes(self) -> dict:
+        pubs = self.a.listar("publicaciones")
+        mini = lambda p: {"id": p["id"], "titulo": p.get("titulo") or p["texto"][:70],  # noqa: E731
+                          "nota_revision": p.get("nota_revision")}
+        return {
+            "por_aprobar": sum(1 for p in pubs if p.get("estado") == "por-aprobar"),
+            "con_cambios_pedidos": [mini(p) for p in pubs if p.get("estado") == "cambios"],
+            "aprobadas_sin_publicar": [mini(p) for p in pubs if p.get("estado") == "aprobada"],
         }
 
     # --------------------------------------------------------------- lectura
@@ -433,10 +542,12 @@ class CRM:
             "interacciones": self.a.listar("interacciones"),
             "propuestas": self.a.listar("propuestas"), "tareas": self.a.listar("tareas"),
             "hechos": self.a.listar("hechos"), "prospectos": self.a.listar("prospectos"),
+            "publicaciones": self.listar_publicaciones(),
             "plan": self.plan(), "eventos": ev[:200],
             "metricas": self.metricas_plan(), "toca": self.que_toca(),
             "catalogos": {"etapas": ETAPAS, "segmentos": SEGMENTOS, "tipos_hecho": TIPOS_HECHO,
-                          "tipos_interaccion": TIPOS_INTERACCION},
+                          "tipos_interaccion": TIPOS_INTERACCION, "canales": CANALES,
+                          "estados_publicacion": ESTADOS_PUBLICACION},
         }
 
     def ultimo_evento(self) -> str:

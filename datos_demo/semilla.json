@@ -9,10 +9,10 @@
    "etapa": "propuesta",
    "descripcion": "Biofungicida para uva de mesa. Sin equipo regulatorio.",
    "proximo_paso": "Llamada de decisión con la fundadora",
-   "fecha_proximo_paso": "2026-12-08",
-   "ultima_interaccion": "2026-12-03",
+   "fecha_proximo_paso": "2026-12-09",
+   "ultima_interaccion": "2026-12-04",
    "productos_interes": [],
-   "creado": "2026-12-06T09:00:00.000000-05:00"
+   "creado": "2026-12-07T09:00:00.000000-05:00"
   },
   {
    "id": "andes-coat",
@@ -23,10 +23,10 @@
    "etapa": "ganado",
    "descripcion": "Recubrimiento poscosecha para palta. Primer cliente de ruta regulatoria.",
    "proximo_paso": "Entregar el informe",
-   "fecha_proximo_paso": "2026-12-11",
-   "ultima_interaccion": "2026-12-03",
+   "fecha_proximo_paso": "2026-12-12",
+   "ultima_interaccion": "2026-12-04",
    "productos_interes": [],
-   "creado": "2026-12-06T09:00:00.000000-05:00"
+   "creado": "2026-12-07T09:00:00.000000-05:00"
   },
   {
    "id": "verde-micro",
@@ -37,10 +37,10 @@
    "etapa": "contactado",
    "descripcion": "Bioestimulante de microalgas.",
    "proximo_paso": "Enviar la página gratuita de categoría y ensayos",
-   "fecha_proximo_paso": "2026-12-05",
-   "ultima_interaccion": "2026-12-03",
+   "fecha_proximo_paso": "2026-12-06",
+   "ultima_interaccion": "2026-12-04",
    "productos_interes": [],
-   "creado": "2026-12-06T09:00:00.000000-05:00"
+   "creado": "2026-12-07T09:00:00.000000-05:00"
   },
   {
    "id": "agroinsumos-del-sur",
@@ -51,10 +51,10 @@
    "etapa": "demo",
    "descripcion": "Titular con 40 registros; tres moléculas en cola.",
    "proximo_paso": "Pedir 20 minutos con el gerente general",
-   "fecha_proximo_paso": "2026-12-09",
-   "ultima_interaccion": "2026-12-03",
+   "fecha_proximo_paso": "2026-12-10",
+   "ultima_interaccion": "2026-12-04",
    "productos_interes": [],
-   "creado": "2026-12-06T09:00:00.000000-05:00"
+   "creado": "2026-12-07T09:00:00.000000-05:00"
   },
   {
    "id": "consultora-ejemplo",
@@ -66,9 +66,9 @@
    "descripcion": "Consultora de registros; canal de referidos.",
    "proximo_paso": "Acordar comisión por referido",
    "fecha_proximo_paso": null,
-   "ultima_interaccion": "2026-12-03",
+   "ultima_interaccion": "2026-12-04",
    "productos_interes": [],
-   "creado": "2026-12-06T09:00:00.000000-05:00"
+   "creado": "2026-12-07T09:00:00.000000-05:00"
   },
   {
    "id": "fondo-semilla",
@@ -82,7 +82,7 @@
    "fecha_proximo_paso": null,
    "ultima_interaccion": null,
    "productos_interes": [],
-   "creado": "2026-12-06T09:00:00.000000-05:00"
+   "creado": "2026-12-07T09:00:00.000000-05:00"
   },
   {
    "id": "nutri-raiz",
@@ -96,7 +96,7 @@
    "fecha_proximo_paso": null,
    "ultima_interaccion": null,
    "productos_interes": [],
-   "creado": "2026-12-06T09:00:00.000000-05:00"
+   "creado": "2026-12-07T09:00:00.000000-05:00"
   }
  ],
  "contactos": [
@@ -118,7 +118,7 @@
  "interacciones": [
   {
    "id": "in-1",
-   "fecha": "2026-12-03",
+   "fecha": "2026-12-04",
    "tipo": "llamada",
    "empresa_ids": [
     "biofrut-labs"
@@ -136,7 +136,7 @@
   },
   {
    "id": "in-2",
-   "fecha": "2026-12-03",
+   "fecha": "2026-12-04",
    "tipo": "reunion",
    "empresa_ids": [
     "agroinsumos-del-sur"
@@ -155,7 +155,7 @@
   {
    "id": "pr-1",
    "empresa_id": "biofrut-labs",
-   "fecha": "2026-12-04",
+   "fecha": "2026-12-05",
    "titulo": "Ruta regulatoria Perú",
    "monto": 900,
    "moneda": "USD",
@@ -166,7 +166,7 @@
   {
    "id": "pr-2",
    "empresa_id": "andes-coat",
-   "fecha": "2026-11-30",
+   "fecha": "2026-12-01",
    "titulo": "Ruta regulatoria Perú",
    "monto": 1000,
    "moneda": "USD",
@@ -191,7 +191,7 @@
    "semana_plan": 1,
    "orden": 1,
    "hecha": true,
-   "hecha_el": "2026-12-05",
+   "hecha_el": "2026-12-06",
    "responsable": "amara"
   },
   {
@@ -207,7 +207,7 @@
    "id": "ta-4",
    "texto": "Enviar mini-informe de portafolio",
    "empresa_id": "agroinsumos-del-sur",
-   "fecha": "2026-12-07",
+   "fecha": "2026-12-08",
    "hecha": false,
    "responsable": "amara"
   }
@@ -218,7 +218,7 @@
    "sujeto": "amara",
    "tipo": "regla",
    "vigente": true,
-   "fecha": "2026-11-26",
+   "fecha": "2026-11-27",
    "confianza": "alta",
    "texto": "Las propuestas se envían dentro de las 24 horas siguientes a la llamada.",
    "fuente": "demo"
@@ -228,7 +228,7 @@
    "sujeto": "amara",
    "tipo": "precio",
    "vigente": true,
-   "fecha": "2026-11-26",
+   "fecha": "2026-11-27",
    "confianza": "alta",
    "texto": "Ruta regulatoria: precio cerrado, 50 % al iniciar y 50 % contra entrega.",
    "fuente": "demo"
@@ -238,7 +238,7 @@
    "sujeto": "agroinsumos-del-sur",
    "tipo": "objecion",
    "vigente": true,
-   "fecha": "2026-12-03",
+   "fecha": "2026-12-04",
    "confianza": "alta",
    "texto": "«Igual tengo que revisar todo»: valora la trazabilidad, no la velocidad.",
    "fuente": "demo"
@@ -248,10 +248,48 @@
    "sujeto": "mercado",
    "tipo": "aprendizaje",
    "vigente": true,
-   "fecha": "2026-11-28",
+   "fecha": "2026-11-29",
    "confianza": "media",
    "texto": "En startups decide el fundador; en empresas medianas, el gerente general.",
    "fuente": "demo"
+  }
+ ],
+ "publicaciones": [
+  {
+   "id": "pu-1",
+   "canal": "linkedin",
+   "estado": "por-aprobar",
+   "creado": "2026-12-07T09:00:00.000000-05:00",
+   "creado_por": "agente",
+   "titulo": "Quién decide la compra",
+   "semana_plan": 1,
+   "texto": "En las startups con las que hablamos decide el fundador.\nEn las empresas medianas, el gerente general.\n\nPor eso cambiamos a quién le escribimos primero.",
+   "fuentes": [
+    {
+     "de": "Memoria: hecho he-4 (mercado)",
+     "aporta": "Quién decide en cada tipo de empresa"
+    },
+    {
+     "de": "Llamada del demo in-1",
+     "aporta": "El ejemplo de la startup, sin nombrarla"
+    }
+   ]
+  },
+  {
+   "id": "pu-2",
+   "canal": "linkedin",
+   "estado": "cambios",
+   "creado": "2026-12-07T09:00:00.000000-05:00",
+   "creado_por": "agente",
+   "titulo": "Trazabilidad antes que velocidad",
+   "texto": "«Igual tengo que revisar todo.»\n\nLo que más valora un equipo de registros no es ir más rápido: es poder volver a la fuente de cada dato.",
+   "fuentes": [
+    {
+     "de": "Memoria: hecho he-3",
+     "aporta": "La objeción citada"
+    }
+   ],
+   "nota_revision": "No cites la frase textual: es de una reunión. Cuenta la idea."
   }
  ],
  "prospectos": [
@@ -280,7 +318,7 @@
   {
    "id": "principal",
    "titulo": "Plan comercial de 90 días (ejemplo)",
-   "inicio": "2026-11-29",
+   "inicio": "2026-11-30",
    "resumen": "Plan de ejemplo: tres tramos de trabajo comercial sobre un segmento.",
    "segmentos_meta": [
     "startup-biotech"
@@ -316,24 +354,24 @@
    "semanas": [
     {
      "n": 1,
-     "desde": "2026-12-03",
-     "hasta": "2026-12-09",
+     "desde": "2026-12-04",
+     "hasta": "2026-12-10",
      "foco": "Oferta y primeros mensajes",
      "entregable": "Oferta en una página",
      "decision": null
     },
     {
      "n": 2,
-     "desde": "2026-12-10",
-     "hasta": "2026-12-16",
+     "desde": "2026-12-11",
+     "hasta": "2026-12-17",
      "foco": "Material",
      "entregable": "Caso listo",
      "decision": null
     },
     {
      "n": 3,
-     "desde": "2026-12-17",
-     "hasta": "2026-12-23",
+     "desde": "2026-12-18",
+     "hasta": "2026-12-24",
      "foco": "Primeras llamadas",
      "entregable": "3 llamadas",
      "decision": null
@@ -365,7 +403,7 @@
  "eventos": [
   {
    "id": "ev-0",
-   "ts": "2026-12-06T09:00:00.000000-05:00",
+   "ts": "2026-12-07T09:00:00.000000-05:00",
    "actor": "carga",
    "accion": "cargó",
    "entidad": "crm",

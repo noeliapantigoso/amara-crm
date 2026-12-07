@@ -20,7 +20,7 @@ from pathlib import Path
 
 COLECCIONES = (
     "empresas", "contactos", "interacciones", "propuestas",
-    "tareas", "hechos", "eventos", "prospectos", "plan",
+    "tareas", "hechos", "eventos", "prospectos", "plan", "publicaciones",
 )
 MAX_EVENTOS = 500
 

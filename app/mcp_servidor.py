@@ -24,6 +24,13 @@ pendientes) y guarda en la memoria lo que convenga recordar la próxima vez, un
 hecho por idea y con su fuente. No inventes correos, montos ni fechas.
 Nunca envíes nada a un cliente por tu cuenta: prepara el borrador y deja la tarea.
 
+Publicaciones (LinkedIn y otros canales): tú redactas con guardar_publicacion y
+dices de dónde sale cada dato o idea en `fuentes`; sin fuentes no se puede pedir
+aprobación. Aprobar y publicar es de la persona, en la pantalla. Si pidió cambios,
+la nota está en listar_publicaciones(estado="cambios"). No pongas en un texto
+público nombres de clientes, precios ni nada dicho en una reunión sin que conste
+permiso: usa el dato agregado o el aprendizaje, no el caso.
+
 Etapas: {', '.join(ETAPAS)}.
 Tipos de interacción: {', '.join(TIPOS_INTERACCION)}.
 Tipos de hecho: {', '.join(TIPOS_HECHO)}.
@@ -173,6 +180,28 @@ def crear_mcp(crm: CRM) -> MCPServer:
         Estados: borrador, enviada, aceptada, rechazada, sin-respuesta."""
         datos = {k: v for k, v in locals().items() if k not in ("crm", "mcp", "_seguro")}
         return _seguro(crm.guardar_propuesta, ACTOR, datos)
+
+    @mcp.tool()
+    def listar_publicaciones(estado: str | None = None) -> list | dict:
+        """Publicaciones con su texto, fuentes, estado y la nota de revisión.
+        Estados: borrador, por-aprobar, cambios, aprobada, publicada, descartada."""
+        return _seguro(crm.listar_publicaciones, estado)
+
+    @mcp.tool()
+    def guardar_publicacion(
+        texto: str | None = None, id: str | None = None, titulo: str | None = None,
+        canal: str | None = None, fuentes: list[dict] | None = None,
+        fecha_programada: str | None = None, semana_plan: int | None = None,
+        pedir_aprobacion: bool = False,
+    ) -> dict:
+        """Redacta una publicación (texto) o edita una (id). No la publica.
+        `fuentes`: lista de {"de": de dónde sale (reunión y fecha, hecho de la memoria,
+        dato propio, enlace), "aporta": qué parte del texto sostiene}.
+        `pedir_aprobacion=true` la deja en la cola de revisión; exige fuentes."""
+        datos = {"texto": texto, "id": id, "titulo": titulo, "canal": canal, "fuentes": fuentes,
+                 "fecha_programada": fecha_programada, "semana_plan": semana_plan,
+                 "estado": "por-aprobar" if pedir_aprobacion else None}
+        return _seguro(crm.guardar_publicacion, ACTOR, datos)
 
     @mcp.tool()
     def recordar(

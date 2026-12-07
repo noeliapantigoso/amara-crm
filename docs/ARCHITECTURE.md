@@ -49,6 +49,7 @@ Decisions:
 | `interacciones` | Meetings, calls, emails, messages, notes. Summary, agreements, follow-ups. |
 | `tareas` | Follow-ups. The actions of the 90-day plan are tasks with `semana_plan`. |
 | `propuestas` | What was offered, at what price, in what state. |
+| `publicaciones` | Drafts of public posts, each with its sources and its review state. |
 | `hechos` | The memory (see below). |
 | `plan` | Weeks, targets, prices, cadence and rules of the commercial plan. |
 | `prospectos` | Waiting list: not in the pipeline yet. |
@@ -140,14 +141,40 @@ What is missing to close the loop: importing an edited bundle (today it only
 exports), `stale_after` for facts that expire (launch prices) and a periodic
 consolidation that merges duplicates and flags contradictions.
 
+## Publications: drafted by the agent, approved by a person
+
+Public posts (LinkedIn first) go through the same two doors. The agent drafts with
+`guardar_publicacion` and must say where each claim comes from: every source is a
+pair of *where it comes from* (a meeting and its date, a fact in memory, own data,
+a link) and *what part of the text it supports*. The person reads the text next to
+its sources and approves, asks for changes with a note the agent reads back, or
+discards.
+
+```
+borrador → por-aprobar → aprobada → publicada
+               ↑   ↓
+              cambios            (descartada from any open state)
+```
+
+Rules enforced in `servicio.py`, not left to the prompt:
+
+- No sources, no review: a post cannot enter the queue without at least one.
+- Only a person approves or marks as published. The agent's writes are rejected.
+- If the agent edits the text of an approved post, it goes back to review.
+- Nothing is posted by the system. Publishing is manual and then recorded.
+
+This is the public/private boundary of the whole design in one feature: sources
+point into private material (transcripts, client facts), the post is what leaves.
+The review screen shows both so a person decides what crosses.
+
 ## MCP tools
 
 Read: `que_toca_hoy`, `resumen_pipeline`, `buscar`, `ver_empresa`, `ver_plan`,
-`listar_tareas`, `buscar_memoria`, `memoria_okf`.
+`listar_tareas`, `listar_publicaciones`, `buscar_memoria`, `memoria_okf`.
 
 Write: `guardar_empresa`, `mover_etapa`, `guardar_contacto`,
 `registrar_interaccion` (its follow-ups become tasks), `guardar_tarea`,
-`guardar_propuesta`, `recordar`, `olvidar`.
+`guardar_propuesta`, `guardar_publicacion` (draft only), `recordar`, `olvidar`.
 
 Few tools, named with business verbs: the agent does not build queries, it asks for
 what a person would ask for.
@@ -169,6 +196,7 @@ what a person would ask for.
 | Meetings | The local transcriber already exposes MCP. Flow: new transcript → the agent extracts → `registrar_interaccion` + `recordar`. | Manual; still needs to fire on its own when a recording ends. |
 | Email | Claude's mail connector next to the CRM's MCP: follow-up drafts on the cadence; replies get logged. | Next. |
 | Proposals | A `preparar_propuesta` tool: takes the company record, the price list and the rules in memory and builds the draft. | Next. |
-| LinkedIn | No messaging API: the agent drafts, the person sends, it gets logged. | Later. |
+| LinkedIn posts | The agent drafts with sources; the person approves in the Publications tab and posts by hand. | Done. |
+| LinkedIn messages | No messaging API: the agent drafts, the person sends, it gets logged. | Later. |
 | Market data | A short report on a prospect's portfolio from our own registrations and imports database. | Later. |
 | Daily routine | Scheduled task: `que_toca_hoy` every morning and memory consolidation every week. | Later. |

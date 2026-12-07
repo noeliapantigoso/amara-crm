@@ -101,3 +101,32 @@ def test_okf_bundle():
         for destino in re.findall(r"\]\((/[^)]+\.md)\)", texto):
             assert destino[1:] in b, destino
     assert "index.md" in b and "log.md" in b
+
+
+def test_publicacion_la_aprueba_una_persona():
+    c = nuevo()
+    try:
+        c.guardar_publicacion("agente", {"texto": "Hola", "estado": "por-aprobar"})
+        raise AssertionError("sin fuentes no se pide aprobación")
+    except ErrorCRM:
+        pass
+    p = c.guardar_publicacion("agente", {
+        "texto": "Hola", "estado": "por-aprobar",
+        "fuentes": ["Reunión de ejemplo", {"de": "Hecho he-1", "aporta": "el dato"}]})
+    assert p["canal"] == "linkedin" and p["fuentes"][0] == {"de": "Reunión de ejemplo", "aporta": ""}
+    for intento in (lambda: c.guardar_publicacion("agente", {"id": p["id"], "estado": "aprobada"}),
+                    lambda: c.decidir_publicacion("agente", p["id"], "aprobar")):
+        try:
+            intento()
+            raise AssertionError("el agente no aprueba")
+        except ErrorCRM:
+            pass
+    assert c.que_toca()["publicaciones"]["por_aprobar"] == 1
+    c.decidir_publicacion("noelia", p["id"], "cambios", nota="Más corto")
+    assert c.que_toca()["publicaciones"]["con_cambios_pedidos"][0]["nota_revision"] == "Más corto"
+    c.guardar_publicacion("agente", {"id": p["id"], "texto": "Hola.", "estado": "por-aprobar"})
+    assert c.decidir_publicacion("noelia", p["id"], "aprobar")["aprobado"]["por"] == "noelia"
+    # si el agente toca el texto de una aprobada, vuelve a revisión
+    assert c.guardar_publicacion("agente", {"id": p["id"], "texto": "Otro"})["estado"] == "por-aprobar"
+    c.decidir_publicacion("noelia", p["id"], "aprobar")
+    assert c.decidir_publicacion("noelia", p["id"], "publicada", url="x")["estado"] == "publicada"

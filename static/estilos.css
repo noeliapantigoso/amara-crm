@@ -158,6 +158,18 @@ tbody tr.clic:hover{background:var(--fondo)}
 .hecho{padding:8px 0;border-bottom:1px solid var(--linea)}
 .hecho:last-child{border-bottom:0}
 
+/* publicaciones */
+.pubs{grid-template-columns:repeat(auto-fill,minmax(420px,1fr));align-items:start}
+.pub{display:grid;gap:10px}
+.pub.por-aprobar{border-color:var(--ambar)}
+.pub.descartada,.pub.publicada{opacity:.8}
+.pub>h3{margin:0}
+.pub-texto{white-space:pre-wrap;background:var(--fondo);border:1px solid var(--linea);border-radius:8px;padding:12px;max-height:320px;overflow:auto}
+.pub-fuentes{border-left:3px solid var(--violeta);padding-left:10px;font-size:13px}
+.pub-fuentes ul{margin:4px 0 0;padding-left:16px}
+.pub-fuentes li{margin-bottom:4px}
+.pub-acciones{border-top:1px solid var(--linea);padding-top:10px}
+
 /* modal y avisos */
 .modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(15,30,22,.4);padding:16px}
 .modal form{background:var(--papel);border-radius:14px;padding:22px;width:min(560px,100%);max-height:92vh;overflow:auto;display:grid;gap:12px}

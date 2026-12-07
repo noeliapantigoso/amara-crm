@@ -150,6 +150,17 @@ def guardar_propuesta(datos: dict = Body(...)):
     return crm.guardar_propuesta(ACTOR, datos)
 
 
+@api.post("/api/publicaciones")
+def guardar_publicacion(datos: dict = Body(...)):
+    return crm.guardar_publicacion(ACTOR, datos)
+
+
+@api.post("/api/publicaciones/{pub_id}/decidir")
+def decidir_publicacion(pub_id: str, datos: dict = Body(...)):
+    return crm.decidir_publicacion(ACTOR, pub_id, datos.get("decision", ""),
+                                   datos.get("nota") or "", datos.get("url") or "")
+
+
 @api.post("/api/hechos")
 def recordar(datos: dict = Body(...)):
     return crm.recordar(ACTOR, datos)

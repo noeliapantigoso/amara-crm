@@ -7,7 +7,7 @@ const E = { datos: null, vista: location.hash.slice(1) || 'hoy', marca: '', vist
 
 const VISTAS = [
   ['hoy', 'Hoy'], ['pipeline', 'Pipeline'], ['empresas', 'Empresas'], ['plan', 'Plan 90 días'],
-  ['propuestas', 'Propuestas'], ['prospectos', 'Prospectos'], null,
+  ['propuestas', 'Propuestas'], ['publicaciones', 'Publicaciones'], ['prospectos', 'Prospectos'], null,
   ['memoria', 'Memoria'], ['actividad', 'Actividad'], ['agente', 'Agente y conexión'],
 ];
 const NOMBRE_ETAPA = { identificado: 'Identificado', contactado: 'Contactado', demo: 'Demo', decisor: 'Con decisor', propuesta: 'Propuesta', negociacion: 'Negociación', ganado: 'Ganado', perdido: 'Perdido', pausado: 'En pausa' };
@@ -80,11 +80,11 @@ async function pulso() {
 function pintar() {
   const d = E.datos, t = d.toca;
   const urgentes = t.pasos_vencidos.length + t.tareas_proximas.filter((x) => vencida(x.fecha)).length;
-  const cuentas = { hoy: urgentes, pipeline: d.empresas.filter((e) => d.catalogos.etapas.slice(0, 6).includes(e.etapa) && esComercial(e)).length, empresas: d.empresas.length, propuestas: d.propuestas.length, prospectos: d.prospectos.length, memoria: d.hechos.filter((h) => h.vigente !== false).length };
+  const cuentas = { hoy: urgentes, pipeline: d.empresas.filter((e) => d.catalogos.etapas.slice(0, 6).includes(e.etapa) && esComercial(e)).length, empresas: d.empresas.length, propuestas: d.propuestas.length, prospectos: d.prospectos.length, publicaciones: d.publicaciones.filter((p) => p.estado === 'por-aprobar').length, memoria: d.hechos.filter((h) => h.vigente !== false).length };
   $('#nav').innerHTML = VISTAS.map((v) => v === null ? '<hr>' :
-    `<button data-vista="${v[0]}" ${E.vista === v[0] ? 'aria-current="page"' : ''}>${v[1]}${cuentas[v[0]] ? `<span class="cuenta ${v[0] === 'hoy' ? 'alerta' : ''}">${cuentas[v[0]]}</span>` : ''}</button>`).join('');
+    `<button data-vista="${v[0]}" ${E.vista === v[0] ? 'aria-current="page"' : ''}>${v[1]}${cuentas[v[0]] ? `<span class="cuenta ${['hoy', 'publicaciones'].includes(v[0]) ? 'alerta' : ''}">${cuentas[v[0]]}</span>` : ''}</button>`).join('');
   $('#titulo').textContent = (VISTAS.find((v) => v && v[0] === E.vista) || VISTAS[0])[1];
-  const f = { hoy: vHoy, pipeline: vPipeline, empresas: vEmpresas, plan: vPlan, propuestas: vPropuestas, prospectos: vProspectos, memoria: vMemoria, actividad: vActividad, agente: vAgente }[E.vista] || vHoy;
+  const f = { hoy: vHoy, pipeline: vPipeline, empresas: vEmpresas, plan: vPlan, propuestas: vPropuestas, publicaciones: vPublicaciones, prospectos: vProspectos, memoria: vMemoria, actividad: vActividad, agente: vAgente }[E.vista] || vHoy;
   const arriba = $('#vista').scrollTop;
   $('#vista').innerHTML = f();
   $('#vista').scrollTop = arriba;
@@ -203,6 +203,48 @@ function vPropuestas() {
     <span class="chip ${color[p.estado] || ''}">${esc(p.estado)}</span></td></tr>`).join('')}</tbody></table>`;
 }
 
+const NOMBRE_PUB = { borrador: 'Borrador', 'por-aprobar': 'Por aprobar', cambios: 'Cambios pedidos', aprobada: 'Aprobada', publicada: 'Publicada', descartada: 'Descartada' };
+const COLOR_PUB = { 'por-aprobar': 'ambar', cambios: 'rojo', aprobada: 'verde', publicada: 'verde' };
+const NOMBRE_CANAL = { linkedin: 'LinkedIn', blog: 'Blog', boletin: 'Boletín', otro: 'Otro' };
+const pub = (id) => E.datos.publicaciones.find((p) => p.id === id);
+function publicacionHTML(p) {
+  const b = (accion, texto, clase = '') => `<button class="btn chico ${clase}" data-pub="${esc(p.id)}" data-accion="${accion}">${texto}</button>`;
+  const abierta = !['publicada', 'descartada'].includes(p.estado);
+  return `<article class="tarjeta pub ${p.estado}">
+    <div class="fila"><span class="chip ${COLOR_PUB[p.estado] || ''}">${NOMBRE_PUB[p.estado] || esc(p.estado)}</span><span class="chip">${esc(NOMBRE_CANAL[p.canal] || p.canal)}</span>${chipActor(p.creado_por)}
+      ${p.semana_plan ? `<span class="chip">Semana ${esc(p.semana_plan)} del plan</span>` : ''}${p.fecha_programada ? `<span class="chip">Para el ${esc(fecha(p.fecha_programada))}</span>` : ''}
+      <span class="tenue" style="margin-left:auto">${p.texto.length.toLocaleString('es-PE')} caracteres</span></div>
+    ${p.titulo ? `<h3>${esc(p.titulo)}</h3>` : ''}
+    <div class="pub-texto" id="pub-${esc(p.id)}">${esc(p.texto)}</div>
+    <div class="pub-fuentes"><b>De dónde sale</b>${p.fuentes?.length ? `<ul>${p.fuentes.map((f) => `<li><span class="mono">${esc(f.de)}</span>${f.aporta ? `<div class="tenue">${esc(f.aporta)}</div>` : ''}</li>`).join('')}</ul>` : '<div class="tenue">Sin fuentes: no se puede pedir aprobación así.</div>'}</div>
+    ${p.nota_revision ? `<div class="entregable"><b>Tu nota:</b> ${esc(p.nota_revision)}</div>` : ''}
+    ${p.aprobado ? `<div class="tenue">Aprobada el ${esc(fecha(p.aprobado.el))}${p.publicado_el ? ' · publicada el ' + esc(fecha(p.publicado_el)) : ''}${p.url ? ` · <a href="${esc(/^https?:\/\//.test(p.url) ? p.url : 'https://' + p.url)}" target="_blank" rel="noopener noreferrer">ver</a>` : ''}</div>` : ''}
+    <div class="fila pub-acciones">${p.estado === 'aprobada' ? b('publicada', 'Ya la publiqué', 'primario') : abierta ? b('aprobar', 'Aprobar', 'primario') : ''}
+      ${abierta ? b('cambios', 'Pedir cambios') + b('editar', 'Editar') : ''}<button class="btn chico" data-copiar="pub-${esc(p.id)}">Copiar texto</button>
+      ${abierta ? b('descartar', 'Descartar') : ''}</div></article>`;
+}
+function vPublicaciones() {
+  const f = E.filtros.pe || '';
+  const orden = ['por-aprobar', 'cambios', 'aprobada', 'borrador', 'publicada', 'descartada'];
+  const xs = E.datos.publicaciones.filter((p) => f ? p.estado === f : p.estado !== 'descartada')
+    .sort((a, b) => orden.indexOf(a.estado) - orden.indexOf(b.estado));
+  return `<div class="filtros"><select id="f-pe" aria-label="Estado"><option value="">Todas menos descartadas</option>${E.datos.catalogos.estados_publicacion.map((s) => `<option value="${s}" ${f === s ? 'selected' : ''}>${NOMBRE_PUB[s]}</option>`).join('')}</select>
+    <button class="btn" id="nueva-pub">+ Publicación</button>
+    <span class="tenue">El agente redacta y dice de dónde sacó cada cosa. Nada se publica solo: tú apruebas, publicas y lo marcas aquí.</span></div>
+  <div class="rejilla pubs">${xs.map(publicacionHTML).join('') || '<div class="vacio">Sin publicaciones. Pídele al agente: «prepárame la publicación de LinkedIn de esta semana».</div>'}</div>`;
+}
+const fuentesATexto = (fs) => (fs || []).map((f) => f.de + (f.aporta ? ' | ' + f.aporta : '')).join('\n');
+const textoAFuentes = (t) => (t || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [de, ...r] = l.split('|'); return { de: de.trim(), aporta: r.join('|').trim() }; });
+function modalPublicacion(p) {
+  modal(p ? 'Editar publicación' : 'Nueva publicación', [
+    { n: 'titulo', t: 'Título interno (no se publica)', v: p?.titulo },
+    { n: 'canal', t: 'Canal', ops: E.datos.catalogos.canales.map((c) => [c, NOMBRE_CANAL[c]]), v: p?.canal || 'linkedin' },
+    { n: 'texto', t: 'Texto', tipo: 'area', filas: 10, req: true, v: p?.texto },
+    { n: 'fuentes', t: 'De dónde sale (una fuente por línea; opcional: « | qué aporta»)', tipo: 'area', filas: 3, v: fuentesATexto(p?.fuentes) },
+    { n: 'fecha_programada', t: 'Fecha prevista', tipo: 'date', v: p?.fecha_programada },
+  ], (d) => guardar('publicaciones', { ...d, id: p?.id, fuentes: textoAFuentes(d.fuentes), fecha_programada: d.fecha_programada || '' }, 'Guardada'));
+}
+
 function vProspectos() {
   const q = (E.filtros.pq || '').toLowerCase();
   const xs = E.datos.prospectos.filter((p) => !q || JSON.stringify(p).toLowerCase().includes(q)).sort((a, b) => (a.prioridad || 99) - (b.prioridad || 99) || (b.registros || 0) - (a.registros || 0));
@@ -249,14 +291,15 @@ function vAgente() {
       <p>El CRM no gasta en modelos: quien piensa es Claude con tu propia cuenta, y entra por MCP. Todo lo que haga queda en Actividad.</p>
       <div id="conexion" class="tenue">Cargando…</div></div>
     <div class="tarjeta"><h3>Qué pedirle</h3><ul class="lista">
-      ${['«¿Qué toca hoy?»', '«Acabo de hablar con [empresa]: [lo que pasó]. Regístralo, deja los pendientes y mueve la etapa.»', '«Lee la última transcripción de reuniones y cárgala al CRM.»', '«Prepárame el mensaje de la semana para las startups que faltan contactar.»', '«¿Qué sabemos de [empresa] antes de la reunión?»', '«¿Cómo vamos contra el plan de 90 días?»'].map((x) => `<li><div class="cuerpo">${esc(x)}</div></li>`).join('')}</ul></div>
+      ${['«¿Qué toca hoy?»', '«Acabo de hablar con [empresa]: [lo que pasó]. Regístralo, deja los pendientes y mueve la etapa.»', '«Lee la última transcripción de reuniones y cárgala al CRM.»', '«Prepárame el mensaje de la semana para las startups que faltan contactar.»', '«¿Qué sabemos de [empresa] antes de la reunión?»', '«Prepárame la publicación de LinkedIn de esta semana y dime de dónde sale cada dato.»', '«¿Cómo vamos contra el plan de 90 días?»'].map((x) => `<li><div class="cuerpo">${esc(x)}</div></li>`).join('')}</ul></div>
   </div>
   <div class="tarjeta" style="align-self:start"><h3>Conexiones</h3><ul class="lista">
     ${[['CRM por MCP', 'Activo', 'verde', 'Leer y escribir empresas, reuniones, tareas, plan y memoria.'],
       ['Transcriptor de reuniones', 'Activo en tu Mac', 'verde', 'El MCP «reuniones» ya está en Claude Code: el agente lee la transcripción y la registra aquí.'],
       ['Correo (Gmail)', 'Siguiente', 'ambar', 'Con el conector de Gmail de Claude: borradores de seguimiento y registro de respuestas. Sin envío automático.'],
       ['Propuestas comerciales', 'Siguiente', 'ambar', 'Generar la propuesta con la lista de precios y las reglas guardadas en Memoria.'],
-      ['LinkedIn', 'Después', '', 'Sin API oficial para mensajes: el agente redacta, tú envías, y se registra.'],
+      ['Publicaciones de LinkedIn', 'Activo', 'verde', 'El agente redacta con sus fuentes; tú apruebas en la pestaña Publicaciones y publicas a mano.'],
+      ['Mensajes de LinkedIn', 'Después', '', 'Sin API oficial para mensajes: el agente redacta, tú envías, y se registra.'],
       ['Datos de mercado (SENASA × SUNAT)', 'Después', '', 'Mini-informe del portafolio de cada prospecto desde la base propia.']]
       .map(([n, e, c, d]) => `<li><div class="cuerpo"><b>${n}</b> <span class="chip ${c}">${e}</span><div class="tenue">${d}</div></div></li>`).join('')}</ul></div></div>`;
 }
@@ -349,11 +392,18 @@ function modalHecho(sujeto) {
 
 /* -------------------------------------------------------------- eventos */
 document.addEventListener('click', async (ev) => {
-  const t = ev.target.closest('[data-vista],[data-empresa],[data-cerrar],[data-cancelar],[data-promover],[data-olvidar],[data-verificar],[data-copiar],[data-nuevo-contacto],[data-nueva-tarea],[data-registrar],[data-nuevo-hecho],#nueva-empresa,#nueva-nota,#nuevo-hecho,#salir,#velo');
+  const t = ev.target.closest('[data-vista],[data-pub],#nueva-pub,[data-empresa],[data-cerrar],[data-cancelar],[data-promover],[data-olvidar],[data-verificar],[data-copiar],[data-nuevo-contacto],[data-nueva-tarea],[data-registrar],[data-nuevo-hecho],#nueva-empresa,#nueva-nota,#nuevo-hecho,#salir,#velo');
   if (!ev.target.closest('.buscador')) $('#resultados').hidden = true;
   if (!t || ev.target.matches('input[type=checkbox]')) return;
   const d = t.dataset;
   if (d.vista) { E.vista = d.vista; location.hash = d.vista; cerrarCajon(); pintar(); $('#vista').scrollTop = 0; }
+  else if (d.pub) { const p = pub(d.pub), decidir = (x, m) => guardar(`publicaciones/${p.id}/decidir`, x, m);
+    if (d.accion === 'aprobar') decidir({ decision: 'aprobar' }, 'Aprobada');
+    else if (d.accion === 'descartar') decidir({ decision: 'descartar' }, 'Descartada');
+    else if (d.accion === 'editar') modalPublicacion(p);
+    else if (d.accion === 'cambios') modal('Pedir cambios', [{ n: 'nota', t: 'Qué hay que cambiar (el agente lo lee)', tipo: 'area', req: true }], (x) => decidir({ decision: 'cambios', nota: x.nota }, 'Cambios pedidos'));
+    else if (d.accion === 'publicada') modal('Marcar como publicada', [{ n: 'url', t: 'Enlace a la publicación (opcional)' }], (x) => decidir({ decision: 'publicada', url: x.url }, 'Marcada como publicada')); }
+  else if (t.id === 'nueva-pub') modalPublicacion();
   else if (d.empresa) { $('#resultados').hidden = true; abrirEmpresa(d.empresa); }
   else if ('cerrar' in d || t.id === 'velo') cerrarCajon();
   else if ('cancelar' in d) $('#modal').hidden = true;
@@ -382,7 +432,7 @@ document.addEventListener('change', (ev) => {
   const t = ev.target;
   if (t.dataset.tarea) guardar('tareas', { id: t.dataset.tarea, hecha: t.checked });
   else if (t.dataset.propuesta) guardar('propuestas', { id: t.dataset.propuesta, estado: t.value }, 'Propuesta actualizada');
-  else if (t.id?.startsWith('f-') && t.tagName === 'SELECT') { E.filtros[{ 'f-seg': 'seg', 'f-tipo': 'tipo', 'f-mt': 'mt', 'f-ms': 'ms', 'f-actor': 'actor' }[t.id]] = t.value; pintar(); }
+  else if (t.id?.startsWith('f-') && t.tagName === 'SELECT') { E.filtros[{ 'f-seg': 'seg', 'f-tipo': 'tipo', 'f-mt': 'mt', 'f-ms': 'ms', 'f-actor': 'actor', 'f-pe': 'pe' }[t.id]] = t.value; pintar(); }
 });
 document.addEventListener('input', (ev) => {
   const t = ev.target, k = { 'f-q': 'q', 'f-pq': 'pq', 'f-mq': 'mq' }[t.id];

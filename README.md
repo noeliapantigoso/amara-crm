@@ -15,8 +15,11 @@ use it as is: there is no model to pay for on the server and no third-party
 service. This repository contains only code and made-up data; my company's data
 is not here.
 
-- **Screen**: pipeline, companies, 90-day commercial plan, proposals, memory and
-  live activity.
+- **Screen**: pipeline, companies, 90-day commercial plan, proposals, publications,
+  memory and live activity.
+- **Publications**: the agent drafts LinkedIn posts and lists where every claim
+  comes from; a person approves, asks for changes or discards. Nothing is posted
+  automatically.
 - **MCP server**: Claude (Claude Code or claude.ai) reads and writes the CRM with
   business-level tools: `que_toca_hoy` (what is due today), `ver_empresa`,
   `registrar_interaccion`, `mover_etapa`, `recordar`…

@@ -81,6 +81,20 @@ semilla = {
          "confianza": "media", "texto": "En startups decide el fundador; en empresas medianas, el gerente general.",
          "fuente": "demo"},
     ],
+    "publicaciones": [
+        {"id": "pu-1", "canal": "linkedin", "estado": "por-aprobar", "creado": ts, "creado_por": "agente",
+         "titulo": "Quién decide la compra", "semana_plan": 1,
+         "texto": "En las startups con las que hablamos decide el fundador.\nEn las empresas medianas, el gerente "
+                  "general.\n\nPor eso cambiamos a quién le escribimos primero.",
+         "fuentes": [{"de": "Memoria: hecho he-4 (mercado)", "aporta": "Quién decide en cada tipo de empresa"},
+                     {"de": "Llamada del demo in-1", "aporta": "El ejemplo de la startup, sin nombrarla"}]},
+        {"id": "pu-2", "canal": "linkedin", "estado": "cambios", "creado": ts, "creado_por": "agente",
+         "titulo": "Trazabilidad antes que velocidad",
+         "texto": "«Igual tengo que revisar todo.»\n\nLo que más valora un equipo de registros no es ir más "
+                  "rápido: es poder volver a la fuente de cada dato.",
+         "fuentes": [{"de": "Memoria: hecho he-3", "aporta": "La objeción citada"}],
+         "nota_revision": "No cites la frase textual: es de una reunión. Cuenta la idea."},
+    ],
     "prospectos": [
         {"id": "titular-uno", "nombre": "Titular Uno S.A.C.", "lista": "Titulares", "pais": "Perú",
          "segmento": "peruana-mediana", "registros": 58, "personas": [], "notas": "Cinco altas en 12 meses."},
