@@ -27,6 +27,7 @@ TIPOS_INTERACCION = ["reunion", "llamada", "whatsapp", "correo", "linkedin",
 
 CANALES = ["linkedin", "blog", "boletin", "otro"]
 ESTADOS_PUBLICACION = ["borrador", "por-aprobar", "cambios", "aprobada", "publicada", "descartada"]
+ESTADOS_EXPERIMENTO = ["por-probar", "en-curso", "funciono", "no-funciono", "descartado"]
 SOLO_PERSONA = ("aprobada", "publicada")  # el agente propone; aprobar y publicar es de una persona
 
 
@@ -342,6 +343,56 @@ class CRM:
         xs = [p for p in self.a.listar("publicaciones") if not estado or p.get("estado") == estado]
         return sorted(xs, key=lambda p: p.get("editado") or p.get("creado") or "", reverse=True)
 
+    # ----------------------------------------------------------- experimentos
+    def guardar_experimento(self, actor: str, datos: dict) -> dict:
+        """Una mejora a probar: hipótesis, qué se hace, cómo se mide y por cuánto tiempo.
+
+        Empezarlo fija inicio y fin; cerrarlo (funciono / no-funciono) exige el
+        resultado medido. `avance` agrega una nota fechada sin tocar lo demás.
+        """
+        datos = {k: v for k, v in datos.items() if v is not None}
+        id_ = datos.pop("id", None)
+        avance = str(datos.pop("avance", "") or "").strip()
+        estado = datos.get("estado")
+        if estado and estado not in ESTADOS_EXPERIMENTO:
+            raise ErrorCRM(f"Estado inválido. Opciones: {', '.join(ESTADOS_EXPERIMENTO)}")
+        if id_:
+            previo = self.a.obtener("experimentos", id_)
+            if not previo:
+                raise ErrorCRM(f"No existe el experimento '{id_}'.")
+            doc, accion = {**previo, **datos}, "actualizó"
+        else:
+            if not datos.get("titulo") or not datos.get("hipotesis"):
+                raise ErrorCRM("El experimento necesita título e hipótesis.")
+            id_ = _nuevo_id("ex")
+            doc = {"estado": "por-probar", "duracion_dias": 14, "avances": [],
+                   "creado": ahora(), "creado_por": actor, **datos}
+            previo, accion = {}, "propuso"
+        if doc["estado"] == "en-curso" and previo.get("estado") != "en-curso":
+            if not doc.get("medida"):
+                raise ErrorCRM("Antes de empezar hay que decir cómo se mide.")
+            doc["inicio"] = hoy()
+            doc["fin"] = (date.fromisoformat(hoy())
+                          + timedelta(days=int(doc.get("duracion_dias") or 14))).isoformat()
+            accion = "empezó"
+        if doc["estado"] in ("funciono", "no-funciono") and previo.get("estado") != doc["estado"]:
+            if not str(doc.get("resultado") or "").strip():
+                raise ErrorCRM("Para cerrarlo hay que escribir el resultado medido.")
+            doc["cerrado"] = hoy()
+            accion = "cerró"
+        if avance:
+            doc["avances"] = [*(doc.get("avances") or []),
+                              {"fecha": hoy(), "nota": avance, "por": actor}]
+            accion = "anotó avance en" if accion == "actualizó" else accion
+        doc = self.a.guardar("experimentos", id_, doc)
+        self._evento(actor, accion, "experimento", id_,
+                     f"Experimento ({doc['estado']}): {doc['titulo']}")
+        return doc
+
+    def listar_experimentos(self, estado: str | None = None) -> list[dict]:
+        xs = [x for x in self.a.listar("experimentos") if not estado or x.get("estado") == estado]
+        return sorted(xs, key=lambda x: (x.get("orden") or 0, x.get("creado") or ""))
+
     # --------------------------------------------------------------- memoria
     def recordar(self, actor: str, datos: dict) -> dict:
         """Guarda un hecho. Si `reemplaza` trae el id de otro, ese deja de estar vigente."""
@@ -521,6 +572,12 @@ class CRM:
             "tareas_proximas": [nombre(t) for t in con_fecha],
             "tareas_sin_fecha": len([t for t in tareas if not t.get("fecha") and not t.get("semana_plan")]),
             "publicaciones": self._publicaciones_pendientes(),
+            "experimentos": {
+                "en_curso": [{k: x.get(k) for k in ("id", "titulo", "medida", "fin")}
+                             for x in self.listar_experimentos("en-curso")],
+                "por_cerrar": [x["id"] for x in self.listar_experimentos("en-curso")
+                               if (x.get("fin") or "9999") <= h],
+            },
         }
 
     def _publicaciones_pendientes(self) -> dict:
@@ -543,11 +600,13 @@ class CRM:
             "propuestas": self.a.listar("propuestas"), "tareas": self.a.listar("tareas"),
             "hechos": self.a.listar("hechos"), "prospectos": self.a.listar("prospectos"),
             "publicaciones": self.listar_publicaciones(),
+            "experimentos": self.listar_experimentos(),
             "plan": self.plan(), "eventos": ev[:200],
             "metricas": self.metricas_plan(), "toca": self.que_toca(),
             "catalogos": {"etapas": ETAPAS, "segmentos": SEGMENTOS, "tipos_hecho": TIPOS_HECHO,
                           "tipos_interaccion": TIPOS_INTERACCION, "canales": CANALES,
-                          "estados_publicacion": ESTADOS_PUBLICACION},
+                          "estados_publicacion": ESTADOS_PUBLICACION,
+                          "estados_experimento": ESTADOS_EXPERIMENTO},
         }
 
     def ultimo_evento(self) -> str:

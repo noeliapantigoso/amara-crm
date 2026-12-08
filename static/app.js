@@ -8,6 +8,7 @@ const E = { datos: null, vista: location.hash.slice(1) || 'hoy', marca: '', vist
 const VISTAS = [
   ['hoy', 'Hoy'], ['pipeline', 'Pipeline'], ['empresas', 'Empresas'], ['plan', 'Plan 90 días'],
   ['propuestas', 'Propuestas'], ['publicaciones', 'Publicaciones'], ['prospectos', 'Prospectos'], null,
+  ['experimentos', 'Experimentos'],
   ['memoria', 'Memoria'], ['actividad', 'Actividad'], ['agente', 'Agente y conexión'],
 ];
 const NOMBRE_ETAPA = { identificado: 'Identificado', contactado: 'Contactado', demo: 'Demo', decisor: 'Con decisor', propuesta: 'Propuesta', negociacion: 'Negociación', ganado: 'Ganado', perdido: 'Perdido', pausado: 'En pausa' };
@@ -80,11 +81,11 @@ async function pulso() {
 function pintar() {
   const d = E.datos, t = d.toca;
   const urgentes = t.pasos_vencidos.length + t.tareas_proximas.filter((x) => vencida(x.fecha)).length;
-  const cuentas = { hoy: urgentes, pipeline: d.empresas.filter((e) => d.catalogos.etapas.slice(0, 6).includes(e.etapa) && esComercial(e)).length, empresas: d.empresas.length, propuestas: d.propuestas.length, prospectos: d.prospectos.length, publicaciones: d.publicaciones.filter((p) => p.estado === 'por-aprobar').length, memoria: d.hechos.filter((h) => h.vigente !== false).length };
+  const cuentas = { hoy: urgentes, pipeline: d.empresas.filter((e) => d.catalogos.etapas.slice(0, 6).includes(e.etapa) && esComercial(e)).length, empresas: d.empresas.length, propuestas: d.propuestas.length, prospectos: d.prospectos.length, publicaciones: d.publicaciones.filter((p) => p.estado === 'por-aprobar').length, memoria: d.hechos.filter((h) => h.vigente !== false).length, experimentos: d.experimentos.filter((x) => x.estado === 'en-curso').length };
   $('#nav').innerHTML = VISTAS.map((v) => v === null ? '<hr>' :
     `<button data-vista="${v[0]}" ${E.vista === v[0] ? 'aria-current="page"' : ''}>${v[1]}${cuentas[v[0]] ? `<span class="cuenta ${['hoy', 'publicaciones'].includes(v[0]) ? 'alerta' : ''}">${cuentas[v[0]]}</span>` : ''}</button>`).join('');
   $('#titulo').textContent = (VISTAS.find((v) => v && v[0] === E.vista) || VISTAS[0])[1];
-  const f = { hoy: vHoy, pipeline: vPipeline, empresas: vEmpresas, plan: vPlan, propuestas: vPropuestas, publicaciones: vPublicaciones, prospectos: vProspectos, memoria: vMemoria, actividad: vActividad, agente: vAgente }[E.vista] || vHoy;
+  const f = { hoy: vHoy, pipeline: vPipeline, empresas: vEmpresas, plan: vPlan, propuestas: vPropuestas, publicaciones: vPublicaciones, experimentos: vExperimentos, prospectos: vProspectos, memoria: vMemoria, actividad: vActividad, agente: vAgente }[E.vista] || vHoy;
   const arriba = $('#vista').scrollTop;
   $('#vista').innerHTML = f();
   $('#vista').scrollTop = arriba;
@@ -245,6 +246,42 @@ function modalPublicacion(p) {
   ], (d) => guardar('publicaciones', { ...d, id: p?.id, fuentes: textoAFuentes(d.fuentes), fecha_programada: d.fecha_programada || '' }, 'Guardada'));
 }
 
+const NOMBRE_EXP = { 'por-probar': 'Por probar', 'en-curso': 'En curso', funciono: 'Funcionó', 'no-funciono': 'No funcionó', descartado: 'Descartado' };
+const COLOR_EXP = { 'en-curso': 'ambar', funciono: 'verde', 'no-funciono': 'rojo' };
+const expe = (id) => E.datos.experimentos.find((x) => x.id === id);
+function experimentoHTML(x) {
+  const b = (accion, texto, clase = '') => `<button class="btn chico ${clase}" data-exp="${esc(x.id)}" data-accion="${accion}">${texto}</button>`;
+  const campo = (t, v) => v ? `<div><b>${t}</b> ${esc(v)}</div>` : '';
+  return `<article class="tarjeta pub ${x.estado === 'en-curso' ? 'por-aprobar' : ''}">
+    <div class="fila"><span class="chip ${COLOR_EXP[x.estado] || ''}">${NOMBRE_EXP[x.estado]}</span>${chipActor(x.creado_por)}
+      ${x.estado === 'en-curso' ? `<span class="chip ${vencida(x.fin) ? 'rojo' : ''}">Hasta el ${esc(fecha(x.fin))}</span>` : `<span class="chip">${esc(x.duracion_dias)} días</span>`}
+      ${x.origen ? `<span class="tenue" style="margin-left:auto">${esc(x.origen)}</span>` : ''}</div>
+    <h3>${esc(x.titulo)}</h3>
+    ${campo('Hipótesis:', x.hipotesis)}${campo('Qué hacemos:', x.que_hacer)}${campo('Cómo se mide:', x.medida)}
+    ${x.avances?.length ? `<div class="pub-fuentes"><b>Avances</b><ul>${x.avances.map((a) => `<li><span class="tenue">${esc(fecha(a.fecha))}</span> ${esc(a.nota)}</li>`).join('')}</ul></div>` : ''}
+    ${x.resultado ? `<div class="entregable"><b>Resultado:</b> ${esc(x.resultado)}</div>` : ''}
+    <div class="fila pub-acciones">${x.estado === 'por-probar' ? b('empezar', 'Empezar', 'primario') : ''}
+      ${x.estado === 'en-curso' ? b('avance', 'Anotar avance', 'primario') + b('cerrar', 'Cerrar con resultado') : ''}
+      ${b('editar', 'Editar')}${['por-probar', 'en-curso'].includes(x.estado) ? b('descartar', 'Descartar') : ''}</div></article>`;
+}
+function vExperimentos() {
+  const xs = E.datos.experimentos, grupo = (t, es) => { const g = xs.filter((x) => es.includes(x.estado));
+    return g.length ? `<h3 class="grupo">${t} <span class="chip">${g.length}</span></h3><div class="rejilla pubs">${g.map(experimentoHTML).join('')}</div>` : ''; };
+  return `<div class="filtros"><button class="btn" id="nuevo-exp">+ Experimento</button>
+    <span class="tenue">Cosas que deberíamos implementar, probadas de a una: hipótesis, medida y plazo. Lo que funciona se queda; lo que no, se anota y se suelta.</span></div>
+    ${grupo('En curso', ['en-curso']) + grupo('Por probar', ['por-probar']) + grupo('Cerrados', ['funciono', 'no-funciono']) || '<div class="vacio">Sin experimentos.</div>'}`;
+}
+function modalExperimento(x) {
+  modal(x ? 'Editar experimento' : 'Nuevo experimento', [
+    { n: 'titulo', t: 'Título', req: true, v: x?.titulo },
+    { n: 'hipotesis', t: 'Hipótesis («si hacemos X, pasa Y»)', tipo: 'area', filas: 2, req: true, v: x?.hipotesis },
+    { n: 'que_hacer', t: 'Qué hacemos, en concreto', tipo: 'area', filas: 3, v: x?.que_hacer },
+    { n: 'medida', t: 'Cómo se mide (el número que lo decide)', tipo: 'area', filas: 2, v: x?.medida },
+    { n: 'duracion_dias', t: 'Duración en días', tipo: 'number', v: x?.duracion_dias || 14 },
+    { n: 'origen', t: 'De dónde salió la idea', v: x?.origen },
+  ], (d) => guardar('experimentos', { ...d, id: x?.id, duracion_dias: Number(d.duracion_dias) || 14 }, 'Guardado'));
+}
+
 function vProspectos() {
   const q = (E.filtros.pq || '').toLowerCase();
   const xs = E.datos.prospectos.filter((p) => !q || JSON.stringify(p).toLowerCase().includes(q)).sort((a, b) => (a.prioridad || 99) - (b.prioridad || 99) || (b.registros || 0) - (a.registros || 0));
@@ -392,7 +429,7 @@ function modalHecho(sujeto) {
 
 /* -------------------------------------------------------------- eventos */
 document.addEventListener('click', async (ev) => {
-  const t = ev.target.closest('[data-vista],[data-pub],#nueva-pub,[data-empresa],[data-cerrar],[data-cancelar],[data-promover],[data-olvidar],[data-verificar],[data-copiar],[data-nuevo-contacto],[data-nueva-tarea],[data-registrar],[data-nuevo-hecho],#nueva-empresa,#nueva-nota,#nuevo-hecho,#salir,#velo');
+  const t = ev.target.closest('[data-vista],[data-pub],#nueva-pub,[data-exp],#nuevo-exp,[data-empresa],[data-cerrar],[data-cancelar],[data-promover],[data-olvidar],[data-verificar],[data-copiar],[data-nuevo-contacto],[data-nueva-tarea],[data-registrar],[data-nuevo-hecho],#nueva-empresa,#nueva-nota,#nuevo-hecho,#salir,#velo');
   if (!ev.target.closest('.buscador')) $('#resultados').hidden = true;
   if (!t || ev.target.matches('input[type=checkbox]')) return;
   const d = t.dataset;
@@ -404,6 +441,13 @@ document.addEventListener('click', async (ev) => {
     else if (d.accion === 'cambios') modal('Pedir cambios', [{ n: 'nota', t: 'Qué hay que cambiar (el agente lo lee)', tipo: 'area', req: true }], (x) => decidir({ decision: 'cambios', nota: x.nota }, 'Cambios pedidos'));
     else if (d.accion === 'publicada') modal('Marcar como publicada', [{ n: 'url', t: 'Enlace a la publicación (opcional)' }], (x) => decidir({ decision: 'publicada', url: x.url }, 'Marcada como publicada')); }
   else if (t.id === 'nueva-pub') modalPublicacion();
+  else if (d.exp) { const x = expe(d.exp), g = (c, m) => guardar('experimentos', { id: x.id, ...c }, m);
+    if (d.accion === 'empezar') g({ estado: 'en-curso' }, 'Experimento en curso');
+    else if (d.accion === 'descartar') g({ estado: 'descartado' }, 'Descartado');
+    else if (d.accion === 'editar') modalExperimento(x);
+    else if (d.accion === 'avance') modal('Anotar avance', [{ n: 'avance', t: 'Qué pasó y qué número llevas', tipo: 'area', req: true }], (r) => g(r, 'Avance anotado'));
+    else if (d.accion === 'cerrar') modal('Cerrar experimento', [{ n: 'estado', t: '¿Funcionó?', ops: [['funciono', 'Funcionó: se queda'], ['no-funciono', 'No funcionó: se suelta']] }, { n: 'resultado', t: 'Resultado medido y qué aprendimos', tipo: 'area', req: true }], (r) => g(r, 'Experimento cerrado')); }
+  else if (t.id === 'nuevo-exp') modalExperimento();
   else if (d.empresa) { $('#resultados').hidden = true; abrirEmpresa(d.empresa); }
   else if ('cerrar' in d || t.id === 'velo') cerrarCajon();
   else if ('cancelar' in d) $('#modal').hidden = true;

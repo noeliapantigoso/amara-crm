@@ -130,3 +130,22 @@ def test_publicacion_la_aprueba_una_persona():
     assert c.guardar_publicacion("agente", {"id": p["id"], "texto": "Otro"})["estado"] == "por-aprobar"
     c.decidir_publicacion("noelia", p["id"], "aprobar")
     assert c.decidir_publicacion("noelia", p["id"], "publicada", url="x")["estado"] == "publicada"
+
+
+def test_experimento_empieza_con_medida_y_cierra_con_resultado():
+    c = nuevo()
+    x = c.guardar_experimento("agente", {"titulo": "Prueba", "hipotesis": "Si X, entonces Y"})
+    assert x["estado"] == "por-probar"
+    for malo in ({"estado": "en-curso"}, {"estado": "funciono"}):
+        try:
+            c.guardar_experimento("noelia", {"id": x["id"], **malo})
+            raise AssertionError(malo)
+        except ErrorCRM:
+            pass
+    x = c.guardar_experimento("noelia", {"id": x["id"], "medida": "respuestas", "estado": "en-curso"})
+    assert x["inicio"] and x["fin"] > x["inicio"]
+    x = c.guardar_experimento("agente", {"id": x["id"], "avance": "3 de 5"})
+    assert x["avances"][0]["nota"] == "3 de 5" and x["estado"] == "en-curso"
+    assert c.que_toca()["experimentos"]["en_curso"][0]["id"] == x["id"]
+    x = c.guardar_experimento("noelia", {"id": x["id"], "estado": "funciono", "resultado": "4 de 5"})
+    assert x["cerrado"]

@@ -24,6 +24,10 @@ pendientes) y guarda en la memoria lo que convenga recordar la próxima vez, un
 hecho por idea y con su fuente. No inventes correos, montos ni fechas.
 Nunca envíes nada a un cliente por tu cuenta: prepara el borrador y deja la tarea.
 
+Experimentos: las mejoras a la forma de trabajar se prueban, no se asumen. Cada uno
+tiene hipótesis, medida y plazo; anota avances con datos del propio CRM y, al cerrar,
+el número medido.
+
 Publicaciones (LinkedIn y otros canales): tú redactas con guardar_publicacion y
 dices de dónde sale cada dato o idea en `fuentes`; sin fuentes no se puede pedir
 aprobación. Aprobar y publicar es de la persona, en la pantalla. Si pidió cambios,
@@ -180,6 +184,26 @@ def crear_mcp(crm: CRM) -> MCPServer:
         Estados: borrador, enviada, aceptada, rechazada, sin-respuesta."""
         datos = {k: v for k, v in locals().items() if k not in ("crm", "mcp", "_seguro")}
         return _seguro(crm.guardar_propuesta, ACTOR, datos)
+
+    @mcp.tool()
+    def listar_experimentos(estado: str | None = None) -> list | dict:
+        """Mejoras a probar en la empresa, con hipótesis, medida, avances y resultado.
+        Estados: por-probar, en-curso, funciono, no-funciono, descartado."""
+        return _seguro(crm.listar_experimentos, estado)
+
+    @mcp.tool()
+    def guardar_experimento(
+        titulo: str | None = None, id: str | None = None, hipotesis: str | None = None,
+        que_hacer: str | None = None, medida: str | None = None,
+        duracion_dias: int | None = None, origen: str | None = None,
+        estado: str | None = None, avance: str | None = None, resultado: str | None = None,
+    ) -> dict:
+        """Propone un experimento (titulo + hipotesis) o actualiza uno (id).
+        `hipotesis`: "si hacemos X, pasa Y". `medida`: el número que lo decide.
+        `avance` agrega una nota fechada. `estado="en-curso"` lo empieza;
+        "funciono" o "no-funciono" lo cierra y exige `resultado`."""
+        datos = {k: v for k, v in locals().items() if k not in ("crm", "mcp", "_seguro")}
+        return _seguro(crm.guardar_experimento, ACTOR, datos)
 
     @mcp.tool()
     def listar_publicaciones(estado: str | None = None) -> list | dict:

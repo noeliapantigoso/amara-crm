@@ -50,6 +50,7 @@ Decisions:
 | `tareas` | Follow-ups. The actions of the 90-day plan are tasks with `semana_plan`. |
 | `propuestas` | What was offered, at what price, in what state. |
 | `publicaciones` | Drafts of public posts, each with its sources and its review state. |
+| `experimentos` | Changes to how the company works, tested one at a time: hypothesis, measure, deadline, result. |
 | `hechos` | The memory (see below). |
 | `plan` | Weeks, targets, prices, cadence and rules of the commercial plan. |
 | `prospectos` | Waiting list: not in the pipeline yet. |
@@ -167,14 +168,22 @@ This is the public/private boundary of the whole design in one feature: sources
 point into private material (transcripts, client facts), the post is what leaves.
 The review screen shows both so a person decides what crosses.
 
+## Experiments: feedback built into the workflow
+
+Improvements to how the company runs are not adopted on faith. Each one is an
+experiment with a hypothesis ("if we do X, Y happens"), the number that decides it
+and a deadline. It cannot start without a measure and cannot close without the
+measured result. The agent logs progress from the CRM's own data; what worked stays
+as a rule in memory, what did not is recorded and dropped.
+
 ## MCP tools
 
 Read: `que_toca_hoy`, `resumen_pipeline`, `buscar`, `ver_empresa`, `ver_plan`,
-`listar_tareas`, `listar_publicaciones`, `buscar_memoria`, `memoria_okf`.
+`listar_tareas`, `listar_publicaciones`, `listar_experimentos`, `buscar_memoria`, `memoria_okf`.
 
 Write: `guardar_empresa`, `mover_etapa`, `guardar_contacto`,
 `registrar_interaccion` (its follow-ups become tasks), `guardar_tarea`,
-`guardar_propuesta`, `guardar_publicacion` (draft only), `recordar`, `olvidar`.
+`guardar_propuesta`, `guardar_publicacion` (draft only), `guardar_experimento`, `recordar`, `olvidar`.
 
 Few tools, named with business verbs: the agent does not build queries, it asks for
 what a person would ask for.

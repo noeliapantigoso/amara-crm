@@ -161,6 +161,11 @@ def decidir_publicacion(pub_id: str, datos: dict = Body(...)):
                                    datos.get("nota") or "", datos.get("url") or "")
 
 
+@api.post("/api/experimentos")
+def guardar_experimento(datos: dict = Body(...)):
+    return crm.guardar_experimento(ACTOR, datos)
+
+
 @api.post("/api/hechos")
 def recordar(datos: dict = Body(...)):
     return crm.recordar(ACTOR, datos)
