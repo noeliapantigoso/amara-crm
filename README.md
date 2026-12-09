@@ -2,6 +2,11 @@
 
 A sales CRM built to be operated by an agent and supervised by a person.
 
+**Automating a services company so it runs AI-native.** The CRM is the first
+piece: the place where the agent and the person share the same state of the
+business. Sales follow-up, proposals, publications and the experiments on how
+the company works all go through it.
+
 It is what I use to run my company, [Amara Labs](https://amaralabs.io). I connect
 it to my meetings (a local transcriber that also speaks MCP) and to the company's
 own information (proposals, the commercial plan, the prospect list), and Claude
