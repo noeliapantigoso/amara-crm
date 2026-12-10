@@ -6,7 +6,7 @@ const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const E = { datos: null, vista: location.hash.slice(1) || 'hoy', marca: '', vistos: new Set(), nuevos: new Set(), cajon: null, filtros: {} };
 
 const VISTAS = [
-  ['hoy', 'Hoy'], ['pipeline', 'Pipeline'], ['empresas', 'Empresas'], ['plan', 'Plan 90 días'],
+  ['hoy', 'Hoy'], ['prioridades', 'Prioridades'], ['pipeline', 'Pipeline'], ['empresas', 'Empresas'], ['plan', 'Plan 90 días'],
   ['propuestas', 'Propuestas'], ['publicaciones', 'Publicaciones'], ['prospectos', 'Prospectos'], null,
   ['experimentos', 'Experimentos'],
   ['memoria', 'Memoria'], ['actividad', 'Actividad'], ['agente', 'Agente y conexión'],
@@ -85,7 +85,7 @@ function pintar() {
   $('#nav').innerHTML = VISTAS.map((v) => v === null ? '<hr>' :
     `<button data-vista="${v[0]}" ${E.vista === v[0] ? 'aria-current="page"' : ''}>${v[1]}${cuentas[v[0]] ? `<span class="cuenta ${['hoy', 'publicaciones'].includes(v[0]) ? 'alerta' : ''}">${cuentas[v[0]]}</span>` : ''}</button>`).join('');
   $('#titulo').textContent = (VISTAS.find((v) => v && v[0] === E.vista) || VISTAS[0])[1];
-  const f = { hoy: vHoy, pipeline: vPipeline, empresas: vEmpresas, plan: vPlan, propuestas: vPropuestas, publicaciones: vPublicaciones, experimentos: vExperimentos, prospectos: vProspectos, memoria: vMemoria, actividad: vActividad, agente: vAgente }[E.vista] || vHoy;
+  const f = { hoy: vHoy, prioridades: vPrioridades, pipeline: vPipeline, empresas: vEmpresas, plan: vPlan, propuestas: vPropuestas, publicaciones: vPublicaciones, experimentos: vExperimentos, prospectos: vProspectos, memoria: vMemoria, actividad: vActividad, agente: vAgente }[E.vista] || vHoy;
   const arriba = $('#vista').scrollTop;
   $('#vista').innerHTML = f();
   $('#vista').scrollTop = arriba;
@@ -125,6 +125,29 @@ function vHoy() {
   return `<div class="foco"><h2>Lo más importante hoy</h2>
     <ol>${xs.slice(0, MAX).map(item).join('')}</ol>
     ${xs.length > MAX ? `<p class="tenue">Y ${xs.length - MAX} más abajo en la lista. Termina estas primero.</p>` : ''}</div>`;
+}
+
+function vPrioridades() {
+  const g = E.datos.prioridades, xs = E.datos.toca.prioridades || [];
+  const b = (accion, clave, texto, extra = '') => `<button class="btn chico" data-prio="${accion}" data-clave="${esc(clave)}" ${extra}>${texto}</button>`;
+  const criterio = (c, i) => { const off = g.apagados.includes(c);
+    return `<li class="${off ? 'apagado' : ''}"><span class="num">${off ? '–' : g.orden.filter((x) => !g.apagados.includes(x)).indexOf(c) + 1}</span>
+      <div class="cuerpo">${esc(g.criterios[c])} <span class="chip">${xs.filter((x) => x.grupo === c).length}</span></div>
+      ${b('subir', c, '↑', i === 0 ? 'disabled' : '')}${b('bajar', c, '↓', i === g.orden.length - 1 ? 'disabled' : '')}${b('alternar', c, off ? 'Incluir' : 'Quitar')}</li>`; };
+  const item = (x, i) => `${i === 5 ? '<li class="corte">Hasta aquí se ve en Hoy</li>' : ''}<li class="${x.fijada ? 'fijada' : ''}"><span class="num">${i + 1}</span>
+    <div class="cuerpo"><div class="que">${esc(x.texto)}</div>
+      <div class="tenue">${x.titulo ? `<b>${esc(x.titulo)}</b> · ` : ''}${esc(x.motivo)} · <i>${x.fijada ? 'Fijada por ti' : esc(g.criterios[x.grupo])}</i></div></div>
+    ${b('fijar', x.clave, x.fijada ? 'Soltar' : 'Fijar arriba')}</li>`;
+  return `<div class="prio">
+    <div class="tarjeta"><h3>Qué va primero</h3>
+      <p class="tenue">Sube o baja cada criterio. Lo que quites no aparece en Hoy.</p>
+      <ol class="orden">${g.orden.map(criterio).join('')}</ol>
+      <p class="tenue">Dentro de un mismo criterio, primero:
+        ${Object.entries(g.desempates).map(([k, v]) => `<button class="btn chico ${g.desempate === k ? 'activo' : ''}" data-prio="desempate" data-clave="${k}">${esc(v)}</button>`).join(' ')}</p></div>
+    <div class="tarjeta"><h3>Tu lista completa <span class="chip">${xs.length}</span></h3>
+      <p class="tenue">Así queda ordenada con lo de arriba. Si algo debería ir primero, fíjalo.</p>
+      ${xs.length ? `<ol class="orden">${xs.map(item).join('')}</ol>` : '<div class="vacio">No hay nada pendiente con estos criterios.</div>'}</div>
+  </div>`;
 }
 
 function tarjetaK(e) {
@@ -425,7 +448,7 @@ function modalHecho(sujeto) {
 
 /* -------------------------------------------------------------- eventos */
 document.addEventListener('click', async (ev) => {
-  const t = ev.target.closest('[data-vista],[data-pub],#nueva-pub,[data-exp],#nuevo-exp,[data-empresa],[data-cerrar],[data-cancelar],[data-promover],[data-olvidar],[data-verificar],[data-copiar],[data-nuevo-contacto],[data-nueva-tarea],[data-registrar],[data-nuevo-hecho],#nueva-empresa,#nueva-nota,#nuevo-hecho,#salir,#velo');
+  const t = ev.target.closest('[data-vista],[data-pub],#nueva-pub,[data-exp],#nuevo-exp,[data-prio],[data-empresa],[data-cerrar],[data-cancelar],[data-promover],[data-olvidar],[data-verificar],[data-copiar],[data-nuevo-contacto],[data-nueva-tarea],[data-registrar],[data-nuevo-hecho],#nueva-empresa,#nueva-nota,#nuevo-hecho,#salir,#velo');
   if (!ev.target.closest('.buscador')) $('#resultados').hidden = true;
   if (!t || ev.target.matches('input[type=checkbox]')) return;
   const d = t.dataset;
@@ -444,6 +467,12 @@ document.addEventListener('click', async (ev) => {
     else if (d.accion === 'avance') modal('Anotar avance', [{ n: 'avance', t: 'Qué pasó y qué número llevas', tipo: 'area', req: true }], (r) => g(r, 'Avance anotado'));
     else if (d.accion === 'cerrar') modal('Cerrar experimento', [{ n: 'estado', t: '¿Funcionó?', ops: [['funciono', 'Funcionó: se queda'], ['no-funciono', 'No funcionó: se suelta']] }, { n: 'resultado', t: 'Resultado medido y qué aprendimos', tipo: 'area', req: true }], (r) => g(r, 'Experimento cerrado')); }
   else if (t.id === 'nuevo-exp') modalExperimento();
+  else if (d.prio) { const g = E.datos.prioridades, c = d.clave, manda = (x) => guardar('prioridades', x);
+    if (d.prio === 'subir' || d.prio === 'bajar') { const o = [...g.orden], i = o.indexOf(c), j = i + (d.prio === 'subir' ? -1 : 1);
+      if (j >= 0 && j < o.length) { [o[i], o[j]] = [o[j], o[i]]; manda({ orden: o }); } }
+    else if (d.prio === 'alternar') manda({ apagados: g.apagados.includes(c) ? g.apagados.filter((x) => x !== c) : [...g.apagados, c] });
+    else if (d.prio === 'desempate') manda({ desempate: c });
+    else if (d.prio === 'fijar') manda({ fijadas: g.fijadas.includes(c) ? g.fijadas.filter((x) => x !== c) : [...g.fijadas, c] }); }
   else if (d.empresa) { $('#resultados').hidden = true; abrirEmpresa(d.empresa); }
   else if ('cerrar' in d || t.id === 'velo') cerrarCajon();
   else if ('cancelar' in d) $('#modal').hidden = true;

@@ -162,3 +162,26 @@ def test_hoy_es_una_lista_ordenada_por_cercania_a_la_venta():
     p = c.que_toca()["prioridades"]
     assert [x["texto"] for x in p] == ["Llamar al decisor", "Escribirle", "Tarea vencida"]
     assert p[0]["empresa_id"] == "cerca" and "propuesta" in p[0]["motivo"]
+
+
+def test_prioridades_las_ordena_la_persona():
+    c = nuevo()
+    c.guardar_empresa("noelia", {"nombre": "Cerca", "etapa": "propuesta",
+                                 "proximo_paso": "Llamar", "fecha_proximo_paso": "2026-01-05"})
+    c.guardar_tarea("noelia", {"texto": "Tarea vencida", "fecha": "2026-01-02"})
+    t2 = c.guardar_tarea("noelia", {"texto": "Otra vencida", "fecha": "2026-01-09"})
+    textos = lambda: [x["texto"] for x in c.que_toca()["prioridades"]]  # noqa: E731
+    assert textos() == ["Llamar", "Tarea vencida", "Otra vencida"]
+    orden = c.ajustes_prioridades()["orden"]
+    orden.remove("tareas-vencidas")
+    c.guardar_prioridades("noelia", {"orden": ["tareas-vencidas"] + orden})
+    assert textos() == ["Tarea vencida", "Otra vencida", "Llamar"]
+    c.guardar_prioridades("noelia", {"fijadas": [f"tarea:{t2['id']}"]})
+    assert textos()[0] == "Otra vencida"
+    c.guardar_prioridades("noelia", {"apagados": ["empresas-vencidas"]})
+    assert "Llamar" not in textos()
+    try:
+        c.guardar_prioridades("noelia", {"orden": ["plan"]})
+        assert False
+    except ErrorCRM:
+        pass

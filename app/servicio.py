@@ -28,6 +28,15 @@ TIPOS_INTERACCION = ["reunion", "llamada", "whatsapp", "correo", "linkedin",
 CANALES = ["linkedin", "blog", "boletin", "otro"]
 ESTADOS_PUBLICACION = ["borrador", "por-aprobar", "cambios", "aprobada", "publicada", "descartada"]
 ESTADOS_EXPERIMENTO = ["por-probar", "en-curso", "funciono", "no-funciono", "descartado"]
+CRITERIOS = {  # en el orden por defecto de la lista de Hoy
+    "empresas-vencidas": "Próximos pasos vencidos de empresas",
+    "tareas-vencidas": "Tareas vencidas o para hoy",
+    "publicaciones": "Publicaciones que esperan tu aprobación",
+    "experimentos": "Experimentos por cerrar",
+    "plan": "Acciones de la semana del plan",
+    "sin-contacto": "Empresas sin contacto hace 14 días o más",
+}
+DESEMPATES = {"etapa": "La más cerca de la venta", "atraso": "La que lleva más días esperando"}
 SOLO_PERSONA = ("aprobada", "publicada")  # el agente propone; aprobar y publicar es de una persona
 
 
@@ -582,56 +591,92 @@ class CRM:
             },
         }
 
+    def ajustes_prioridades(self) -> dict:
+        """Cómo quiere la persona que se ordene Hoy: qué criterios, en qué orden y qué va fijo arriba."""
+        g = self.a.obtener("ajustes", "prioridades") or {}
+        orden = [c for c in g.get("orden") or [] if c in CRITERIOS]
+        orden += [c for c in CRITERIOS if c not in orden]
+        return {"orden": orden,
+                "apagados": [c for c in g.get("apagados") or [] if c in CRITERIOS],
+                "desempate": g.get("desempate") if g.get("desempate") in DESEMPATES else "etapa",
+                "fijadas": list(g.get("fijadas") or [])}
+
+    def guardar_prioridades(self, actor: str, datos: dict) -> dict:
+        g = self.ajustes_prioridades()
+        if "orden" in datos:
+            if sorted(datos["orden"]) != sorted(CRITERIOS):
+                raise ErrorCRM(f"El orden debe traer cada criterio una vez: {', '.join(CRITERIOS)}")
+            g["orden"] = list(datos["orden"])
+        if "apagados" in datos:
+            g["apagados"] = [c for c in datos["apagados"] if c in CRITERIOS]
+        if "desempate" in datos:
+            if datos["desempate"] not in DESEMPATES:
+                raise ErrorCRM(f"Desempate inválido. Opciones: {', '.join(DESEMPATES)}")
+            g["desempate"] = datos["desempate"]
+        if "fijadas" in datos:
+            g["fijadas"] = list(dict.fromkeys(datos["fijadas"]))
+        self.a.guardar("ajustes", "prioridades", g)
+        self._evento(actor, "actualizó", "ajustes", "prioridades", "Cambió el orden de prioridades de Hoy")
+        return g
+
     def _prioridades(self, h, vencidos, frias, con_fecha, de_semana, pubs, por_cerrar) -> list[dict]:
         """Una sola lista, de lo más importante a lo menos: lo que hay que hacer hoy.
-        Primero lo que está más cerca de una venta y lleva más tiempo esperando."""
+        El orden de los criterios y lo fijado arriba los decide la persona (ajustes)."""
+        g = self.ajustes_prioridades()
         dias = lambda f: (date.fromisoformat(h) - date.fromisoformat(f[:10])).days  # noqa: E731
         atraso = lambda f: "Para hoy" if dias(f) == 0 else (  # noqa: E731
             "Vencido ayer" if dias(f) == 1 else f"Vencido hace {dias(f)} días")
+        por_etapa = g["desempate"] == "etapa"
+        dentro = lambda etapa, d: (ETAPAS.index(etapa) * 10 + min(d, 9)) if por_etapa else min(d, 900)  # noqa: E731
         xs = []
+
+        def poner(grupo, puntos, clave, **x):
+            if grupo not in g["apagados"]:
+                xs.append(dict(x, clave=clave, grupo=grupo, _p=puntos))
+
         for e in vencidos:
-            n = ETAPAS.index(e["etapa"])
-            xs.append((100 + n * 10 + min(dias(e["fecha_proximo_paso"]), 9), {
-                "tipo": "empresa", "empresa_id": e["id"], "titulo": e["nombre"],
-                "texto": e.get("proximo_paso") or "Definir el próximo paso",
-                "motivo": f"{atraso(e['fecha_proximo_paso'])} · etapa {e['etapa']}"}))
+            poner("empresas-vencidas", dentro(e["etapa"], dias(e["fecha_proximo_paso"])), f"empresa:{e['id']}",
+                  tipo="empresa", empresa_id=e["id"], titulo=e["nombre"],
+                  texto=e.get("proximo_paso") or "Definir el próximo paso",
+                  motivo=f"{atraso(e['fecha_proximo_paso'])} · etapa {e['etapa']}")
         for t in con_fecha + de_semana:
             f = t.get("fecha")
             if f and f <= h:
-                puntos, motivo = 90 + min(dias(f), 9), atraso(f)
+                grupo, puntos, motivo = "tareas-vencidas", min(dias(f), 900), atraso(f)
             elif t.get("semana_plan"):
-                puntos, motivo = 50, f"Plan, semana {t['semana_plan']}"
+                grupo, puntos, motivo = "plan", 0, f"Plan, semana {t['semana_plan']}"
             else:
                 continue
-            xs.append((puntos, {
-                "tipo": "tarea", "tarea_id": t["id"], "empresa_id": t.get("empresa_id"),
-                "titulo": self._nombre(t.get("empresa_id")) or "", "texto": t["texto"],
-                "motivo": motivo}))
+            poner(grupo, puntos, f"tarea:{t['id']}", tipo="tarea", tarea_id=t["id"],
+                  empresa_id=t.get("empresa_id"), titulo=self._nombre(t.get("empresa_id")) or "",
+                  texto=t["texto"], motivo=motivo)
         if pubs["por_aprobar"]:
             n = pubs["por_aprobar"]
-            xs.append((60, {"tipo": "publicaciones", "titulo": "",
-                            "texto": "Revisar %d publicaci%s" % (n, "ón" if n == 1 else "ones"),
-                            "motivo": "Esperan tu aprobación"}))
+            poner("publicaciones", 0, "publicaciones", tipo="publicaciones", titulo="",
+                  texto="Revisar %d publicaci%s" % (n, "ón" if n == 1 else "ones"),
+                  motivo="Esperan tu aprobación")
         for x in por_cerrar:
-            xs.append((55, {"tipo": "experimento", "titulo": "",
-                            "texto": f"Cerrar el experimento: {x['titulo']}",
-                            "motivo": "Terminó su plazo; falta anotar el resultado"}))
-        ya = {x[1].get("empresa_id") for x in xs if x[1]["tipo"] == "empresa"}
+            poner("experimentos", 0, f"experimento:{x['id']}", tipo="experimento", titulo="",
+                  texto=f"Cerrar el experimento: {x['titulo']}",
+                  motivo="Terminó su plazo; falta anotar el resultado")
         for e in frias:
-            if e["id"] in ya:
-                continue
-            xs.append((40 + ETAPAS.index(e["etapa"]), {
-                "tipo": "empresa", "empresa_id": e["id"], "titulo": e["nombre"],
-                "texto": e.get("proximo_paso") or "Retomar el contacto",
-                "motivo": f"{e['dias_sin_contacto']} días sin contacto · etapa {e['etapa']}"}))
-        xs.sort(key=lambda x: -x[0])
+            poner("sin-contacto", dentro(e["etapa"], e["dias_sin_contacto"]), f"fria:{e['id']}",
+                  tipo="empresa", empresa_id=e["id"], titulo=e["nombre"],
+                  texto=e.get("proximo_paso") or "Retomar el contacto",
+                  motivo=f"{e['dias_sin_contacto']} días sin contacto · etapa {e['etapa']}")
+        fijas = {c: n for n, c in enumerate(g["fijadas"])}
+        peso = {c: (len(g["orden"]) - n) * 1000 for n, c in enumerate(g["orden"])}
+        for x in xs:
+            x["fijada"] = x["clave"] in fijas
+            x["_p"] = 10 ** 6 - fijas[x["clave"]] if x["fijada"] else peso[x["grupo"]] + x["_p"]
+        xs.sort(key=lambda x: -x["_p"])
         salida, vistas = [], set()
-        for _, x in xs:  # una línea por empresa: la más importante
+        for x in xs:  # una línea por empresa: la más importante
             e = x.get("empresa_id")
-            if e and e in vistas:
+            if e and e in vistas and not x["fijada"]:
                 continue
             vistas.add(e)
-            salida.append(x)
+            salida.append({k: v for k, v in x.items() if k != "_p"})
         return salida
 
     def _publicaciones_pendientes(self) -> dict:
@@ -657,6 +702,7 @@ class CRM:
             "experimentos": self.listar_experimentos(),
             "plan": self.plan(), "eventos": ev[:200],
             "metricas": self.metricas_plan(), "toca": self.que_toca(),
+            "prioridades": dict(self.ajustes_prioridades(), criterios=CRITERIOS, desempates=DESEMPATES),
             "catalogos": {"etapas": ETAPAS, "segmentos": SEGMENTOS, "tipos_hecho": TIPOS_HECHO,
                           "tipos_interaccion": TIPOS_INTERACCION, "canales": CANALES,
                           "estados_publicacion": ESTADOS_PUBLICACION,
