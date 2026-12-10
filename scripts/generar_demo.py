@@ -95,6 +95,17 @@ semilla = {
          "fuentes": [{"de": "Memoria: hecho he-3", "aporta": "La objeción citada"}],
          "nota_revision": "No cites la frase textual: es de una reunión. Cuenta la idea."},
     ],
+    "metas": [
+        {"id": "me-1", "nombre": "Cerrar 2 ventas", "objetivo": 2, "principal": True, "plantilla": "ventas",
+         "medida": {"modo": "cuenta", "de": "propuestas", "donde": {"estado": "aceptada"}},
+         "desde": "2026-01-01", "fecha": "2026-03-31", "creado": "2026-01-01T09:00:00+00:00"},
+        {"id": "me-2", "nombre": "Reuniones con fundadores", "objetivo": 10, "plantilla": "reuniones",
+         "medida": {"modo": "cuenta", "de": "interacciones", "donde": {"tipo": ["reunion", "llamada"]}},
+         "desde": "2026-01-01", "fecha": "2026-03-31", "creado": "2026-01-01T09:00:00+00:00"},
+        {"id": "me-3", "nombre": "Postulaciones a fondos", "objetivo": 2, "plantilla": "tareas",
+         "medida": {"modo": "cuenta", "de": "tareas", "donde": {"hecha": True, "area": "fondos"}},
+         "desde": "2026-01-01", "fecha": "2026-03-31", "creado": "2026-01-01T09:00:00+00:00"},
+    ],
     "experimentos": [
         {"id": "ex-1", "estado": "en-curso", "creado": ts, "creado_por": "agente", "duracion_dias": 14,
          "inicio": d(-4), "fin": d(10), "origen": "Ejemplo",

@@ -50,6 +50,7 @@ Decisions:
 | `tareas` | Follow-ups. The actions of the 90-day plan are tasks with `semana_plan`. |
 | `propuestas` | What was offered, at what price, in what state. |
 | `publicaciones` | Drafts of public posts, each with its sources and its review state. |
+| `metas` | Goals: target, deadline and the measure that counts them. |
 | `experimentos` | Changes to how the company works, tested one at a time: hypothesis, measure, deadline, result. |
 | `hechos` | The memory (see below). |
 | `plan` | Weeks, targets, prices, cadence and rules of the commercial plan. |
@@ -176,14 +177,34 @@ and a deadline. It cannot start without a measure and cannot close without the
 measured result. The agent logs progress from the CRM's own data; what worked stays
 as a rule in memory, what did not is recorded and dropped.
 
+## Goals and the daily list
+
+Goals are not hard-coded. A goal is a record with a target number, a deadline and a
+**measure**, which is a small declarative query the rules layer evaluates on read:
+
+```json
+{"modo": "cuenta", "de": "interacciones", "donde": {"tipo": ["reunion", "llamada"]}}
+{"modo": "cuenta", "de": "propuestas", "donde": {"estado": "aceptada"}, "suma": "monto"}
+{"modo": "cuenta", "de": "tareas", "donde": {"hecha": true, "area": "fondos"}}
+{"modo": "manual"}
+```
+
+The screen offers a few ready-made measures; the agent can write any other with
+`guardar_meta`. Tasks carry an optional `area`, so work outside sales (funding,
+product) is counted by the same mechanism. One goal is marked as the main one.
+
+`que_toca_hoy` returns a single ranked list. The ranking is also data: the person
+reorders or switches off the criteria, picks the tie-break and can pin an item to
+the top (`ajustes/prioridades`). Screen and agent read the same order.
+
 ## MCP tools
 
 Read: `que_toca_hoy`, `resumen_pipeline`, `buscar`, `ver_empresa`, `ver_plan`,
-`listar_tareas`, `listar_publicaciones`, `listar_experimentos`, `buscar_memoria`, `memoria_okf`.
+`listar_tareas`, `listar_metas`, `listar_publicaciones`, `listar_experimentos`, `buscar_memoria`, `memoria_okf`.
 
 Write: `guardar_empresa`, `mover_etapa`, `guardar_contacto`,
 `registrar_interaccion` (its follow-ups become tasks), `guardar_tarea`,
-`guardar_propuesta`, `guardar_publicacion` (draft only), `guardar_experimento`, `recordar`, `olvidar`.
+`guardar_propuesta`, `guardar_publicacion` (draft only), `guardar_experimento`, `guardar_meta`, `recordar`, `olvidar`.
 
 Few tools, named with business verbs: the agent does not build queries, it asks for
 what a person would ask for.

@@ -185,3 +185,32 @@ def test_prioridades_las_ordena_la_persona():
         assert False
     except ErrorCRM:
         pass
+
+
+def test_metas_se_miden_solas_o_a_mano():
+    c = nuevo()
+    c.guardar_empresa("noelia", {"nombre": "Acme"})
+    g = c.guardar_meta("agente", {"nombre": "Reuniones", "objetivo": 2, "plantilla": "reuniones",
+                                  "desde": "2026-12-01", "fecha": "2999-01-01", "principal": True})
+    assert g["valor"] == 0 and g["dias"] > 0
+    c.registrar_interaccion("noelia", {"tipo": "reunion", "titulo": "a", "resumen": "x",
+                                       "empresa_ids": ["acme"], "fecha": "2026-12-05"})
+    c.registrar_interaccion("noelia", {"tipo": "correo", "titulo": "b", "resumen": "x",
+                                       "empresa_ids": ["acme"], "fecha": "2026-12-05"})
+    c.registrar_interaccion("noelia", {"tipo": "reunion", "titulo": "vieja", "resumen": "x",
+                                       "empresa_ids": ["acme"], "fecha": "2026-11-01"})
+    assert c.listar_metas()[0]["valor"] == 1
+    f = c.guardar_meta("noelia", {"nombre": "Fondos", "objetivo": 2, "plantilla": "tareas", "area": "Fondos"})
+    t = c.guardar_tarea("noelia", {"texto": "Postular", "area": "Fondos"})
+    c.guardar_tarea("noelia", {"texto": "Otra cosa"})
+    c.guardar_tarea("noelia", {"id": t["id"], "hecha": True})
+    assert [x["valor"] for x in c.listar_metas() if x["id"] == f["id"]] == [1]
+    m = c.guardar_meta("noelia", {"nombre": "Canal", "objetivo": 5, "principal": True})
+    assert c.guardar_meta("noelia", {"id": m["id"], "sumar": 2})["valor"] == 2
+    assert [x["nombre"] for x in c.listar_metas() if x.get("principal")] == ["Canal"]
+    try:
+        c.guardar_meta("noelia", {"id": g["id"], "sumar": 1})
+        assert False
+    except ErrorCRM:
+        pass
+    assert c.que_toca()["metas"][0]["nombre"] == "Canal"

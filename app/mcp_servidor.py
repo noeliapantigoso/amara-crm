@@ -24,6 +24,11 @@ pendientes) y guarda en la memoria lo que convenga recordar la próxima vez, un
 hecho por idea y con su fuente. No inventes correos, montos ni fechas.
 Nunca envíes nada a un cliente por tu cuenta: prepara el borrador y deja la tarea.
 
+Metas: listar_metas dice qué persigue la empresa ahora, cuánto lleva y cuántos días
+quedan. Todo lo que propongas hacer se ordena por la meta principal. Si la persona
+fija una meta nueva, créala con guardar_meta y elige una medida que el CRM pueda
+contar solo; usa "manual" solo cuando no haya dato que la mida.
+
 Experimentos: las mejoras a la forma de trabajar se prueban, no se asumen. Cada uno
 tiene hipótesis, medida y plazo; anota avances con datos del propio CRM y, al cerrar,
 el número medido.
@@ -166,10 +171,12 @@ def crear_mcp(crm: CRM) -> MCPServer:
     def guardar_tarea(
         texto: str | None = None, id: str | None = None, empresa_id: str | None = None,
         fecha: str | None = None, responsable: str | None = None,
-        hecha: bool | None = None, semana_plan: int | None = None,
+        hecha: bool | None = None, semana_plan: int | None = None, area: str | None = None,
     ) -> dict:
         """Crea una tarea (texto) o actualiza una (id); `hecha=true` la completa.
-        `semana_plan` (1-13) la cuelga de esa semana del plan de 90 días."""
+        `semana_plan` (1-13) la cuelga de esa semana del plan de 90 días.
+        `area` la clasifica fuera de lo comercial (ej. "fondos", "producto") y permite
+        que una meta cuente las tareas hechas de esa área."""
         datos = {k: v for k, v in locals().items() if k not in ("crm", "mcp", "_seguro")}
         return _seguro(crm.guardar_tarea, ACTOR, datos)
 
@@ -184,6 +191,28 @@ def crear_mcp(crm: CRM) -> MCPServer:
         Estados: borrador, enviada, aceptada, rechazada, sin-respuesta."""
         datos = {k: v for k, v in locals().items() if k not in ("crm", "mcp", "_seguro")}
         return _seguro(crm.guardar_propuesta, ACTOR, datos)
+
+    @mcp.tool()
+    def listar_metas() -> list | dict:
+        """Las metas de la empresa con su avance de hoy, los días que quedan y cuál es la
+        principal. Úsalas para decidir qué importa antes de proponer qué hacer."""
+        return _seguro(crm.listar_metas)
+
+    @mcp.tool()
+    def guardar_meta(
+        nombre: str | None = None, id: str | None = None, objetivo: float | None = None,
+        fecha: str | None = None, desde: str | None = None, principal: bool | None = None,
+        plantilla: str | None = None, area: str | None = None, medida: dict | None = None,
+        sumar: float | None = None, archivada: bool | None = None,
+    ) -> dict:
+        """Crea una meta (nombre) o cambia una (id). `objetivo` es el número a alcanzar y
+        `fecha` el límite. Qué cuenta: `plantilla` (reuniones, contactadas, propuestas,
+        ventas, ingreso, publicadas, tareas, manual) o una `medida` propia:
+        {"modo":"cuenta","de":"interacciones","donde":{"tipo":["reunion"]},"sin":{...},"suma":campo}.
+        Con plantilla "tareas", `area` cuenta solo las tareas hechas de esa área.
+        `sumar` agrega a una meta manual. Solo una meta es `principal`."""
+        datos = {k: v for k, v in locals().items() if k not in ("crm", "mcp", "_seguro")}
+        return _seguro(crm.guardar_meta, ACTOR, datos)
 
     @mcp.tool()
     def listar_experimentos(estado: str | None = None) -> list | dict:

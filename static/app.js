@@ -6,7 +6,7 @@ const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const E = { datos: null, vista: location.hash.slice(1) || 'hoy', marca: '', vistos: new Set(), nuevos: new Set(), cajon: null, filtros: {} };
 
 const VISTAS = [
-  ['hoy', 'Hoy'], ['prioridades', 'Prioridades'], ['pipeline', 'Pipeline'], ['empresas', 'Empresas'], ['plan', 'Plan 90 días'],
+  ['hoy', 'Hoy'], ['prioridades', 'Prioridades'], ['metas', 'Metas'], ['pipeline', 'Pipeline'], ['empresas', 'Empresas'], ['plan', 'Plan 90 días'],
   ['propuestas', 'Propuestas'], ['publicaciones', 'Publicaciones'], ['prospectos', 'Prospectos'], null,
   ['experimentos', 'Experimentos'],
   ['memoria', 'Memoria'], ['actividad', 'Actividad'], ['agente', 'Agente y conexión'],
@@ -85,7 +85,7 @@ function pintar() {
   $('#nav').innerHTML = VISTAS.map((v) => v === null ? '<hr>' :
     `<button data-vista="${v[0]}" ${E.vista === v[0] ? 'aria-current="page"' : ''}>${v[1]}${cuentas[v[0]] ? `<span class="cuenta ${['hoy', 'publicaciones'].includes(v[0]) ? 'alerta' : ''}">${cuentas[v[0]]}</span>` : ''}</button>`).join('');
   $('#titulo').textContent = (VISTAS.find((v) => v && v[0] === E.vista) || VISTAS[0])[1];
-  const f = { hoy: vHoy, prioridades: vPrioridades, pipeline: vPipeline, empresas: vEmpresas, plan: vPlan, propuestas: vPropuestas, publicaciones: vPublicaciones, experimentos: vExperimentos, prospectos: vProspectos, memoria: vMemoria, actividad: vActividad, agente: vAgente }[E.vista] || vHoy;
+  const f = { hoy: vHoy, prioridades: vPrioridades, metas: vMetas, pipeline: vPipeline, empresas: vEmpresas, plan: vPlan, propuestas: vPropuestas, publicaciones: vPublicaciones, experimentos: vExperimentos, prospectos: vProspectos, memoria: vMemoria, actividad: vActividad, agente: vAgente }[E.vista] || vHoy;
   const arriba = $('#vista').scrollTop;
   $('#vista').innerHTML = f();
   $('#vista').scrollTop = arriba;
@@ -93,13 +93,47 @@ function pintar() {
 }
 const esComercial = (e) => ['prospecto', 'cliente'].includes(e.tipo);
 
+const numero = (n) => Number(n || 0).toLocaleString('es-PE');
+const plazo = (g) => g.dias == null ? '' : g.dias < 0 ? `venció hace ${-g.dias} días` : g.dias === 0 ? 'vence hoy' : `quedan ${g.dias} días`;
+function metaHTML(g, botones = '') {
+  const pct = Math.min(100, Math.round(100 * g.valor / (g.objetivo || 1)));
+  return `<div class="meta ${g.principal ? 'principal' : ''} ${g.cumplida ? 'cumplida' : ''}"><b>${numero(g.valor)} <span>/ ${numero(g.objetivo)}</span></b>
+    <small>${esc(g.nombre)}</small><div class="progreso"><i style="width:${pct}%"></i></div>
+    <small class="tenue">${g.principal ? 'Meta principal · ' : ''}${esc(plazo(g))}</small>${botones}</div>`;
+}
 function metasHTML() {
+  const propias = (E.datos.metas || []).filter((g) => !g.archivada);
+  if (propias.length) return `<div class="metas">${propias.map((g) => metaHTML(g)).join('')}</div>`;
   const m = E.datos.metricas;
   return `<div class="metas">${m.metas.map((x) => {
     const pct = Math.min(100, Math.round(100 * x.valor / (x.meta || 1)));
     const v = x.clave === 'ingreso' ? 'US$ ' + x.valor.toLocaleString('es-PE') : x.valor;
     return `<div class="meta"><b>${v} <span>/ ${esc(x.meta_texto || x.meta)}</span></b><small>${esc(x.nombre)}</small><div class="progreso"><i style="width:${pct}%"></i></div></div>`;
   }).join('')}</div>`;
+}
+const queCuenta = (g) => { const m = g.medida || {}, P = E.datos.plantillas_meta;
+  if (m.modo !== 'cuenta') return P.manual;
+  return (P[g.plantilla] || 'Medida propia del agente') + (m.donde?.area ? `: ${m.donde.area}` : ''); };
+function vMetas() {
+  const xs = E.datos.metas || [], vivas = xs.filter((g) => !g.archivada), viejas = xs.filter((g) => g.archivada);
+  const b = (g, accion, texto) => `<button class="btn chico" data-meta="${esc(g.id)}" data-accion="${accion}">${texto}</button>`;
+  const tarjeta = (g) => metaHTML(g, `<small class="tenue">Cuenta: ${esc(queCuenta(g))}${g.desde ? ` · desde ${fecha(g.desde)}` : ''}</small>
+    <div class="acciones">${g.medida?.modo === 'manual' ? b(g, 'sumar', '+1') : ''}${g.principal ? '' : b(g, 'principal', 'Hacer principal')}${b(g, 'editar', 'Editar')}${b(g, 'archivar', 'Archivar')}</div>`);
+  return `<div class="barra-sec"><p class="tenue">Cada meta dice qué cuenta y hasta cuándo. Las que cuentan datos del CRM se actualizan solas; el agente también puede crearlas y medirlas a su manera.</p>
+    <button class="btn primario" id="nueva-meta">+ Meta</button></div>
+    ${vivas.length ? `<div class="metas grandes">${vivas.map(tarjeta).join('')}</div>` : '<div class="vacio">Aún no hay metas. Crea la primera o pídele al agente que te proponga las de este mes.</div>'}
+    ${viejas.length ? `<h3 class="grupo">Archivadas</h3><div class="metas">${viejas.map((g) => metaHTML(g, `<div class="acciones">${b(g, 'restaurar', 'Restaurar')}</div>`)).join('')}</div>` : ''}`;
+}
+function modalMeta(g) {
+  const P = E.datos.plantillas_meta;
+  modal(g ? 'Editar meta' : 'Nueva meta', [
+    { n: 'nombre', t: 'Meta', req: true, v: g?.nombre },
+    { n: 'objetivo', t: 'Número a alcanzar', tipo: 'number', req: true, v: g?.objetivo ?? 1 },
+    { n: 'fecha', t: 'Fecha límite', tipo: 'date', v: g?.fecha },
+    { n: 'desde', t: 'Se cuenta desde', tipo: 'date', v: g?.desde || hoyISO() },
+    { n: 'plantilla', t: 'Qué cuenta', ops: Object.entries(P), v: g?.plantilla || 'manual' },
+    { n: 'area', t: 'Área (solo si cuentas tareas: fondos, producto…)', v: g?.medida?.donde?.area },
+  ], (d) => guardar('metas', { ...d, id: g?.id, objetivo: Number(d.objetivo) }, 'Meta guardada'));
 }
 function tareaLI(t) {
   return `<li class="${t.hecha ? 'hecha' : ''}"><input type="checkbox" data-tarea="${esc(t.id)}" ${t.hecha ? 'checked' : ''} aria-label="Completar">
@@ -122,7 +156,8 @@ function vHoy() {
       <div class="que">${esc(x.texto)}</div>
       <div class="tenue">${x.titulo ? `<b>${esc(x.titulo)}</b> · ` : ''}${esc(x.motivo)}</div></div></li>`;
   };
-  return `<div class="foco"><h2>Lo más importante hoy</h2>
+  const mp = (E.datos.metas || []).find((g) => g.principal && !g.archivada);
+  return `<div class="foco">${mp ? `<button class="rumbo" data-vista="metas"><b>${esc(mp.nombre)}</b> · ${numero(mp.valor)} de ${numero(mp.objetivo)} · ${esc(plazo(mp))}</button>` : ''}<h2>Lo más importante hoy</h2>
     <ol>${xs.slice(0, MAX).map(item).join('')}</ol>
     ${xs.length > MAX ? `<p class="tenue">Y ${xs.length - MAX} más abajo en la lista. Termina estas primero.</p>` : ''}</div>`;
 }
@@ -448,7 +483,7 @@ function modalHecho(sujeto) {
 
 /* -------------------------------------------------------------- eventos */
 document.addEventListener('click', async (ev) => {
-  const t = ev.target.closest('[data-vista],[data-pub],#nueva-pub,[data-exp],#nuevo-exp,[data-prio],[data-empresa],[data-cerrar],[data-cancelar],[data-promover],[data-olvidar],[data-verificar],[data-copiar],[data-nuevo-contacto],[data-nueva-tarea],[data-registrar],[data-nuevo-hecho],#nueva-empresa,#nueva-nota,#nuevo-hecho,#salir,#velo');
+  const t = ev.target.closest('[data-vista],[data-pub],#nueva-pub,[data-exp],#nuevo-exp,[data-prio],[data-meta],#nueva-meta,[data-empresa],[data-cerrar],[data-cancelar],[data-promover],[data-olvidar],[data-verificar],[data-copiar],[data-nuevo-contacto],[data-nueva-tarea],[data-registrar],[data-nuevo-hecho],#nueva-empresa,#nueva-nota,#nuevo-hecho,#salir,#velo');
   if (!ev.target.closest('.buscador')) $('#resultados').hidden = true;
   if (!t || ev.target.matches('input[type=checkbox]')) return;
   const d = t.dataset;
@@ -467,6 +502,13 @@ document.addEventListener('click', async (ev) => {
     else if (d.accion === 'avance') modal('Anotar avance', [{ n: 'avance', t: 'Qué pasó y qué número llevas', tipo: 'area', req: true }], (r) => g(r, 'Avance anotado'));
     else if (d.accion === 'cerrar') modal('Cerrar experimento', [{ n: 'estado', t: '¿Funcionó?', ops: [['funciono', 'Funcionó: se queda'], ['no-funciono', 'No funcionó: se suelta']] }, { n: 'resultado', t: 'Resultado medido y qué aprendimos', tipo: 'area', req: true }], (r) => g(r, 'Experimento cerrado')); }
   else if (t.id === 'nuevo-exp') modalExperimento();
+  else if (d.meta) { const g = E.datos.metas.find((x) => x.id === d.meta), m = (c, msg) => guardar('metas', { id: g.id, ...c }, msg);
+    if (d.accion === 'sumar') m({ sumar: 1 }, 'Sumado');
+    else if (d.accion === 'principal') m({ principal: true }, 'Es la meta principal');
+    else if (d.accion === 'archivar') m({ archivada: true }, 'Archivada');
+    else if (d.accion === 'restaurar') m({ archivada: false }, 'Restaurada');
+    else if (d.accion === 'editar') modalMeta(g); }
+  else if (t.id === 'nueva-meta') modalMeta();
   else if (d.prio) { const g = E.datos.prioridades, c = d.clave, manda = (x) => guardar('prioridades', x);
     if (d.prio === 'subir' || d.prio === 'bajar') { const o = [...g.orden], i = o.indexOf(c), j = i + (d.prio === 'subir' ? -1 : 1);
       if (j >= 0 && j < o.length) { [o[i], o[j]] = [o[j], o[i]]; manda({ orden: o }); } }

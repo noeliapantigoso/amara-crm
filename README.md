@@ -25,6 +25,10 @@ is not here.
 - **Publications**: the agent drafts LinkedIn posts and lists where every claim
   comes from; a person approves, asks for changes or discards. Nothing is posted
   automatically.
+- **Goals and priorities**: goals are data, not code. Each one says what it counts
+  (meetings, proposals, sales, done tasks of an area, or a manual number) and by
+  when; the agent can create them and define its own measure. The Today tab is
+  one short ranked list, and the person chooses what goes first.
 - **Experiments**: changes to how the company works are tried one at a time, each
   with a hypothesis, a measure and a deadline, and closed with the measured result.
 - **MCP server**: Claude (Claude Code or claude.ai) reads and writes the CRM with

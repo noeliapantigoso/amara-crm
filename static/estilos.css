@@ -219,3 +219,13 @@ pre.codigo{background:#10231b;color:#d8f3dc;padding:12px 14px;border-radius:8px;
 .orden .que { font-weight: 600; }
 .btn.chico.activo { background: var(--bosque); color: #fff; border-color: var(--bosque); }
 .btn.chico:disabled { opacity: .35; cursor: default; }
+
+/* Metas */
+.barra-sec { display: flex; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.barra-sec p { margin: 0; max-width: 640px; }
+.metas.grandes { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.meta.principal { border: 2px solid var(--verde); }
+.meta.cumplida b { color: var(--verde); }
+.meta small { display: block; }
+.meta .acciones { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.rumbo { display: block; width: 100%; text-align: left; margin-bottom: 18px; padding: 10px 14px; border: 0; border-radius: var(--r); background: var(--menta); color: var(--bosque); font: inherit; cursor: pointer; }

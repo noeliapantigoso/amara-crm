@@ -166,6 +166,11 @@ def guardar_experimento(datos: dict = Body(...)):
     return crm.guardar_experimento(ACTOR, datos)
 
 
+@api.post("/api/metas")
+def guardar_meta(datos: dict = Body(...)):
+    return crm.guardar_meta(ACTOR, datos)
+
+
 @api.post("/api/prioridades")
 def guardar_prioridades(datos: dict = Body(...)):
     return crm.guardar_prioridades(ACTOR, datos)

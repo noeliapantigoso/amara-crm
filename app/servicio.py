@@ -37,6 +37,23 @@ CRITERIOS = {  # en el orden por defecto de la lista de Hoy
     "sin-contacto": "Empresas sin contacto hace 14 días o más",
 }
 DESEMPATES = {"etapa": "La más cerca de la venta", "atraso": "La que lleva más días esperando"}
+# Metas: cada una dice qué cuenta. Estas son las medidas listas para elegir en la
+# pantalla; el agente puede además escribir la suya con la misma forma:
+#   {"modo": "cuenta", "de": colección, "donde": {campo: valor o lista}, "sin": {campo: lista},
+#    "suma": campo}   o   {"modo": "manual"}
+PLANTILLAS_META = {
+    "reuniones": ("Reuniones y llamadas", {"modo": "cuenta", "de": "interacciones", "donde": {"tipo": ["reunion", "llamada"]}}),
+    "contactadas": ("Empresas contactadas", {"modo": "cuenta", "de": "empresas", "sin": {"etapa": ["identificado", "pausado"]}}),
+    "propuestas": ("Propuestas enviadas", {"modo": "cuenta", "de": "propuestas", "sin": {"estado": ["borrador"]}}),
+    "ventas": ("Ventas cerradas", {"modo": "cuenta", "de": "propuestas", "donde": {"estado": "aceptada"}}),
+    "ingreso": ("Dinero cerrado", {"modo": "cuenta", "de": "propuestas", "donde": {"estado": "aceptada"}, "suma": "monto"}),
+    "publicadas": ("Publicaciones publicadas", {"modo": "cuenta", "de": "publicaciones", "donde": {"estado": "publicada"}}),
+    "tareas": ("Tareas hechas de un área", {"modo": "cuenta", "de": "tareas", "donde": {"hecha": True}}),
+    "manual": ("Lo anoto a mano", {"modo": "manual"}),
+}
+FECHA_DE = {"interacciones": ["fecha"], "propuestas": ["fecha"], "tareas": ["hecha_el"],
+            "empresas": ["etapa_desde", "creado"], "publicaciones": ["publicada_el", "actualizado"],
+            "experimentos": ["cerrado"], "contactos": ["creado"], "hechos": ["fecha"]}
 SOLO_PERSONA = ("aprobada", "publicada")  # el agente propone; aprobar y publicar es de una persona
 
 
@@ -214,6 +231,8 @@ class CRM:
     # ---------------------------------------------------------------- tareas
     def guardar_tarea(self, actor: str, datos: dict) -> dict:
         datos = {k: v for k, v in datos.items() if v is not None}
+        if "area" in datos:
+            datos["area"] = slug(str(datos["area"]))
         id_ = datos.pop("id", None)
         if id_:
             previa = self.a.obtener("tareas", id_)
@@ -577,6 +596,8 @@ class CRM:
         return {
             "hoy": h, "semana": semana,
             "prioridades": self._prioridades(h, vencidos, frias, con_fecha, de_semana, pubs, por_cerrar),
+            "metas": [{k: g.get(k) for k in ("id", "nombre", "valor", "objetivo", "fecha", "dias", "principal")}
+                      for g in self.listar_metas()],
             "pasos_vencidos": [mini(e) for e in vencidos],
             "sin_proximo_paso": [mini(e) for e in sin_paso],
             "sin_contacto_14_dias": [mini(e) for e in frias],
@@ -590,6 +611,83 @@ class CRM:
                 "por_cerrar": [x["id"] for x in por_cerrar],
             },
         }
+
+    # ------------------------------------------------------------------ metas
+    def _medir(self, meta: dict) -> float:
+        m = meta.get("medida") or {}
+        if m.get("modo") != "cuenta":
+            return meta.get("valor") or 0
+        desde, hasta = meta.get("desde") or "", meta.get("fecha") or "9999"
+        es = lambda v, pedido: v in pedido if isinstance(pedido, list) else v == pedido  # noqa: E731
+        total = 0
+        for x in self.a.listar(m["de"]):
+            if any(not es(x.get(k), v) for k, v in (m.get("donde") or {}).items()):
+                continue
+            if any(es(x.get(k), v) for k, v in (m.get("sin") or {}).items()):
+                continue
+            f = next((str(x[c])[:10] for c in FECHA_DE.get(m["de"], []) if x.get(c)), "")
+            if not (desde <= f <= hasta) and (desde or f):
+                continue
+            total += (x.get(m["suma"]) or 0) if m.get("suma") else 1
+        return total
+
+    def listar_metas(self, archivadas: bool = False) -> list[dict]:
+        """Metas con su avance calculado ahora mismo."""
+        h, xs = date.fromisoformat(hoy()), []
+        for g in self.a.listar("metas"):
+            if g.get("archivada") and not archivadas:
+                continue
+            valor = self._medir(g)
+            xs.append(dict(g, valor=valor, cumplida=valor >= (g.get("objetivo") or 0),
+                           dias=(date.fromisoformat(g["fecha"]) - h).days if g.get("fecha") else None))
+        return sorted(xs, key=lambda g: (not g.get("principal"), g.get("fecha") or "9999", g.get("creado") or ""))
+
+    def guardar_meta(self, actor: str, datos: dict) -> dict:
+        """Una meta: nombre, objetivo (número), fecha límite y qué cuenta (`medida`).
+
+        `plantilla` elige una medida lista; `area` la acota a tareas de esa área.
+        `sumar` agrega a una meta manual. Solo una meta puede ser la principal.
+        """
+        datos = {k: v for k, v in datos.items() if v is not None}
+        id_ = datos.pop("id", None)
+        previa = self.a.obtener("metas", id_) if id_ else None
+        if id_ and not previa:
+            raise ErrorCRM(f"No existe la meta '{id_}'.")
+        if not previa and not datos.get("nombre"):
+            raise ErrorCRM("La meta necesita nombre.")
+        if "objetivo" in datos:
+            try:
+                datos["objetivo"] = float(datos["objetivo"])
+            except (TypeError, ValueError):
+                raise ErrorCRM("El objetivo de la meta es un número.") from None
+        plantilla, area = datos.get("plantilla"), datos.pop("area", None)
+        if plantilla:
+            if plantilla not in PLANTILLAS_META:
+                raise ErrorCRM(f"Medida desconocida. Opciones: {', '.join(PLANTILLAS_META)}")
+            datos["medida"] = dict(PLANTILLAS_META[plantilla][1])
+        m = datos.get("medida")
+        if m is not None:
+            if m.get("modo") not in ("cuenta", "manual"):
+                raise ErrorCRM('La medida es {"modo": "manual"} o {"modo": "cuenta", "de": colección, ...}.')
+            if m["modo"] == "cuenta" and m.get("de") not in FECHA_DE:
+                raise ErrorCRM(f"Se puede contar: {', '.join(FECHA_DE)}")
+            if area and m.get("de") == "tareas":
+                m["donde"] = {**(m.get("donde") or {}), "area": slug(str(area))}
+        sumar = datos.pop("sumar", None)
+        doc = {**(previa or {"creado": ahora(), "desde": hoy(), "objetivo": 1,
+                             "medida": {"modo": "manual"}, "valor": 0}), **datos}
+        if sumar:
+            if doc["medida"].get("modo") != "manual":
+                raise ErrorCRM("Esta meta se cuenta sola con los datos del CRM; no se suma a mano.")
+            doc["valor"] = (doc.get("valor") or 0) + float(sumar)
+        id_ = id_ or _nuevo_id("me")
+        if doc.get("principal"):
+            for otra in self.a.listar("metas"):
+                if otra["id"] != id_ and otra.get("principal"):
+                    self.a.guardar("metas", otra["id"], dict(otra, principal=False))
+        doc = self.a.guardar("metas", id_, doc)
+        self._evento(actor, "actualizó" if previa else "creó", "meta", id_, f"Meta: {doc['nombre'][:110]}")
+        return next((g for g in self.listar_metas(True) if g["id"] == id_), doc)
 
     def ajustes_prioridades(self) -> dict:
         """Cómo quiere la persona que se ordene Hoy: qué criterios, en qué orden y qué va fijo arriba."""
@@ -703,6 +801,8 @@ class CRM:
             "plan": self.plan(), "eventos": ev[:200],
             "metricas": self.metricas_plan(), "toca": self.que_toca(),
             "prioridades": dict(self.ajustes_prioridades(), criterios=CRITERIOS, desempates=DESEMPATES),
+            "metas": self.listar_metas(True),
+            "plantillas_meta": {k: v[0] for k, v in PLANTILLAS_META.items()},
             "catalogos": {"etapas": ETAPAS, "segmentos": SEGMENTOS, "tipos_hecho": TIPOS_HECHO,
                           "tipos_interaccion": TIPOS_INTERACCION, "canales": CANALES,
                           "estados_publicacion": ESTADOS_PUBLICACION,
