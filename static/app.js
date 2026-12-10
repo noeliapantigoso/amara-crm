@@ -111,24 +111,20 @@ function eventoHTML(e) {
 }
 
 function vHoy() {
-  const t = E.datos.toca, s = t.semana;
-  const paso = (e) => `<li><div class="cuerpo">${enlaceEmp(e.id)} <span class="chip">${esc(NOMBRE_ETAPA[e.etapa])}</span>
-    <div>${esc(e.proximo_paso || 'Sin próximo paso definido')}</div></div>${chipFecha(e.fecha_proximo_paso)}${e.dias_sin_contacto ? `<span class="chip ambar">${e.dias_sin_contacto} días</span>` : ''}</li>`;
-  const bloque = (titulo, items, f, vacio) => `<div class="tarjeta"><h3>${titulo} <span class="chip">${items.length}</span></h3>${items.length ? `<ul class="lista">${items.map(f).join('')}</ul>` : `<div class="vacio">${vacio}</div>`}</div>`;
-  return `${metasHTML()}
-  <div class="rejilla dos">
-    <div class="rejilla">
-      ${s ? `<div class="tarjeta"><h3>Semana ${s.n} del plan · ${esc(s.foco)} <button class="btn chico" data-vista="plan">Ver plan</button></h3>
-        ${t.tareas_semana_plan.length ? `<ul class="lista">${t.tareas_semana_plan.map(tareaLI).join('')}</ul>` : '<div class="vacio">Acciones de la semana completas.</div>'}
-        <div class="entregable"><b>Entregable:</b> ${esc(s.entregable)}</div></div>` : ''}
-      ${bloque('Próximos pasos vencidos', t.pasos_vencidos, paso, 'Nada vencido.')}
-      ${bloque('Tareas con fecha (7 días)', t.tareas_proximas, tareaLI, 'Sin tareas con fecha esta semana.')}
-      ${bloque('Sin contacto hace 14 días o más', t.sin_contacto_14_dias, paso, 'Todo el pipeline tiene contacto reciente.')}
-      ${t.sin_proximo_paso.length ? bloque('Sin próximo paso', t.sin_proximo_paso, paso, '') : ''}
-    </div>
-    <div class="tarjeta" style="align-self:start"><h3>Actividad en vivo <button class="btn chico" data-vista="actividad">Todo</button></h3>
-      ${E.datos.eventos.slice(0, 18).map(eventoHTML).join('') || '<div class="vacio">Aún no hay movimientos.</div>'}</div>
-  </div>`;
+  const xs = E.datos.toca.prioridades || [], MAX = 5;
+  if (!xs.length) return '<div class="foco"><div class="vacio">Nada urgente hoy. Usa el día para prospectar.</div></div>';
+  const item = (x, i) => {
+    const marca = x.tipo === 'tarea'
+      ? `<input type="checkbox" data-tarea="${esc(x.tarea_id)}" aria-label="Completar">`
+      : `<span class="num">${i + 1}</span>`;
+    const destino = x.tipo === 'publicaciones' ? 'data-vista="publicaciones"' : x.tipo === 'experimento' ? 'data-vista="experimentos"' : x.empresa_id && emp(x.empresa_id) ? `data-empresa="${esc(x.empresa_id)}"` : '';
+    return `<li class="${i === 0 ? 'primero' : ''}">${marca}<div class="cuerpo" ${destino} ${destino ? 'role="button" tabindex="0"' : ''}>
+      <div class="que">${esc(x.texto)}</div>
+      <div class="tenue">${x.titulo ? `<b>${esc(x.titulo)}</b> · ` : ''}${esc(x.motivo)}</div></div></li>`;
+  };
+  return `<div class="foco"><h2>Lo más importante hoy</h2>
+    <ol>${xs.slice(0, MAX).map(item).join('')}</ol>
+    ${xs.length > MAX ? `<p class="tenue">Y ${xs.length - MAX} más abajo en la lista. Termina estas primero.</p>` : ''}</div>`;
 }
 
 function tarjetaK(e) {

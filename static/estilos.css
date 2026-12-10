@@ -192,3 +192,16 @@ pre.codigo{background:#10231b;color:#d8f3dc;padding:12px 14px;border-radius:8px;
   .dos,.campos{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* Hoy: una sola lista corta */
+.foco { max-width: 720px; margin: 24px auto; }
+.foco h2 { margin: 0 0 16px; font-size: 20px; }
+.foco ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.foco li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--linea); border-radius: 12px; background: var(--papel); }
+.foco li.primero { border-width: 2px; border-color: var(--verde); padding: 18px 16px; }
+.foco li.primero .que { font-size: 18px; font-weight: 700; }
+.foco .que { font-weight: 600; }
+.foco .cuerpo[data-empresa], .foco .cuerpo[data-vista] { cursor: pointer; }
+.foco .num { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--menta); }
+.foco input[type=checkbox] { flex: none; width: 20px; height: 20px; margin-top: 2px; }
+.foco > p { margin: 12px 4px 0; }

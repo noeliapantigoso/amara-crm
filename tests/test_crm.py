@@ -149,3 +149,16 @@ def test_experimento_empieza_con_medida_y_cierra_con_resultado():
     assert c.que_toca()["experimentos"]["en_curso"][0]["id"] == x["id"]
     x = c.guardar_experimento("noelia", {"id": x["id"], "estado": "funciono", "resultado": "4 de 5"})
     assert x["cerrado"]
+
+
+def test_hoy_es_una_lista_ordenada_por_cercania_a_la_venta():
+    c = nuevo()
+    c.guardar_empresa("noelia", {"nombre": "Lejos", "etapa": "contactado",
+                                 "proximo_paso": "Escribirle", "fecha_proximo_paso": "2026-01-01"})
+    c.guardar_empresa("noelia", {"nombre": "Cerca", "etapa": "propuesta",
+                                 "proximo_paso": "Llamar al decisor", "fecha_proximo_paso": "2026-01-05"})
+    c.guardar_tarea("noelia", {"texto": "Tarea vencida", "fecha": "2026-01-02"})
+    c.guardar_tarea("noelia", {"texto": "Tarea futura", "fecha": "2999-01-01"})
+    p = c.que_toca()["prioridades"]
+    assert [x["texto"] for x in p] == ["Llamar al decisor", "Escribirle", "Tarea vencida"]
+    assert p[0]["empresa_id"] == "cerca" and "propuesta" in p[0]["motivo"]

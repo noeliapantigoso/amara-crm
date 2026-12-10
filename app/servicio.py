@@ -563,22 +563,69 @@ class CRM:
             "id", "nombre", "etapa", "proximo_paso", "fecha_proximo_paso",
             "ultima_interaccion", "dias_sin_contacto") if e.get(k) is not None}
         nombre = lambda t: dict(t, empresa=self._nombre(t.get("empresa_id")))  # noqa: E731
+        pubs = self._publicaciones_pendientes()
+        por_cerrar = [x for x in self.listar_experimentos("en-curso") if (x.get("fin") or "9999") <= h]
         return {
             "hoy": h, "semana": semana,
+            "prioridades": self._prioridades(h, vencidos, frias, con_fecha, de_semana, pubs, por_cerrar),
             "pasos_vencidos": [mini(e) for e in vencidos],
             "sin_proximo_paso": [mini(e) for e in sin_paso],
             "sin_contacto_14_dias": [mini(e) for e in frias],
             "tareas_semana_plan": [nombre(t) for t in de_semana],
             "tareas_proximas": [nombre(t) for t in con_fecha],
             "tareas_sin_fecha": len([t for t in tareas if not t.get("fecha") and not t.get("semana_plan")]),
-            "publicaciones": self._publicaciones_pendientes(),
+            "publicaciones": pubs,
             "experimentos": {
                 "en_curso": [{k: x.get(k) for k in ("id", "titulo", "medida", "fin")}
                              for x in self.listar_experimentos("en-curso")],
-                "por_cerrar": [x["id"] for x in self.listar_experimentos("en-curso")
-                               if (x.get("fin") or "9999") <= h],
+                "por_cerrar": [x["id"] for x in por_cerrar],
             },
         }
+
+    def _prioridades(self, h, vencidos, frias, con_fecha, de_semana, pubs, por_cerrar) -> list[dict]:
+        """Una sola lista, de lo más importante a lo menos: lo que hay que hacer hoy.
+        Primero lo que está más cerca de una venta y lleva más tiempo esperando."""
+        dias = lambda f: (date.fromisoformat(h) - date.fromisoformat(f[:10])).days  # noqa: E731
+        atraso = lambda f: "Para hoy" if dias(f) == 0 else (  # noqa: E731
+            "Vencido ayer" if dias(f) == 1 else f"Vencido hace {dias(f)} días")
+        xs = []
+        for e in vencidos:
+            n = ETAPAS.index(e["etapa"])
+            xs.append((100 + n * 10 + min(dias(e["fecha_proximo_paso"]), 9), {
+                "tipo": "empresa", "empresa_id": e["id"], "titulo": e["nombre"],
+                "texto": e.get("proximo_paso") or "Definir el próximo paso",
+                "motivo": f"{atraso(e['fecha_proximo_paso'])} · etapa {e['etapa']}"}))
+        for t in con_fecha + de_semana:
+            f = t.get("fecha")
+            if f and f <= h:
+                puntos, motivo = 90 + min(dias(f), 9), atraso(f)
+            elif t.get("semana_plan"):
+                puntos, motivo = 50, f"Plan, semana {t['semana_plan']}"
+            else:
+                continue
+            xs.append((puntos, {
+                "tipo": "tarea", "tarea_id": t["id"], "empresa_id": t.get("empresa_id"),
+                "titulo": self._nombre(t.get("empresa_id")) or "", "texto": t["texto"],
+                "motivo": motivo}))
+        if pubs["por_aprobar"]:
+            n = pubs["por_aprobar"]
+            xs.append((60, {"tipo": "publicaciones", "titulo": "",
+                            "texto": "Revisar %d publicaci%s" % (n, "ón" if n == 1 else "ones"),
+                            "motivo": "Esperan tu aprobación"}))
+        for x in por_cerrar:
+            xs.append((55, {"tipo": "experimento", "titulo": "",
+                            "texto": f"Cerrar el experimento: {x['titulo']}",
+                            "motivo": "Terminó su plazo; falta anotar el resultado"}))
+        ya = {x[1].get("empresa_id") for x in xs if x[1]["tipo"] == "empresa"}
+        for e in frias:
+            if e["id"] in ya:
+                continue
+            xs.append((40 + ETAPAS.index(e["etapa"]), {
+                "tipo": "empresa", "empresa_id": e["id"], "titulo": e["nombre"],
+                "texto": e.get("proximo_paso") or "Retomar el contacto",
+                "motivo": f"{e['dias_sin_contacto']} días sin contacto · etapa {e['etapa']}"}))
+        xs.sort(key=lambda x: -x[0])
+        return [x[1] for x in xs]
 
     def _publicaciones_pendientes(self) -> dict:
         pubs = self.a.listar("publicaciones")
