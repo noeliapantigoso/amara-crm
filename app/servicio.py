@@ -625,7 +625,14 @@ class CRM:
                 "texto": e.get("proximo_paso") or "Retomar el contacto",
                 "motivo": f"{e['dias_sin_contacto']} días sin contacto · etapa {e['etapa']}"}))
         xs.sort(key=lambda x: -x[0])
-        return [x[1] for x in xs]
+        salida, vistas = [], set()
+        for _, x in xs:  # una línea por empresa: la más importante
+            e = x.get("empresa_id")
+            if e and e in vistas:
+                continue
+            vistas.add(e)
+            salida.append(x)
+        return salida
 
     def _publicaciones_pendientes(self) -> dict:
         pubs = self.a.listar("publicaciones")
