@@ -5,6 +5,7 @@ Variables de entorno:
   CRM_CLAVE               clave de la pantalla (si falta, entra sin clave: solo local)
   CRM_SECRETO             firma de la cookie de sesión
   CRM_TOKEN_MCP           token del MCP (si falta, MCP abierto: solo local)
+  TELEGRAM_TOKEN, TELEGRAM_CHAT   bot y chat de los recordatorios (opcional)
 """
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ from fastapi import Body, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import okf
+from . import avisos, okf
 from .almacen import crear_almacen
 from .mcp_servidor import app_mcp, crear_mcp
 from .servicio import CRM, ErrorCRM
@@ -211,6 +212,27 @@ def conexion(request: Request):
         base = base.replace("http://", "https://")
     return {"url": f"{base}/mcp", "token": TOKEN_MCP,
             "url_con_token": f"{base}/mcp/{TOKEN_MCP}" if TOKEN_MCP else f"{base}/mcp"}
+
+
+@api.post("/interno/aviso")
+def aviso(request: Request, momento: str | None = None, probar: bool = False):
+    """Lo llama el programador (Cloud Scheduler) unas veces al día. Decide si hay algo
+    que decir y lo manda por Telegram. Con `probar` devuelve el texto sin enviarlo."""
+    token = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    if TOKEN_MCP and not hmac.compare_digest(token.encode(), TOKEN_MCP.encode()):
+        raise HTTPException(401, "Token inválido")
+    if momento not in (None, "manana", "mediodia", "tarde"):
+        raise HTTPException(400, "momento: manana, mediodia o tarde")
+    crm.a.refrescar()
+    texto = avisos.componer(crm, momento)
+    if texto is None:
+        return {"enviado": False, "motivo": "Ya hubo movimiento hoy: mejor no escribir"}
+    if probar or not avisos.configurado():
+        return {"enviado": False, "texto": texto,
+                "motivo": "prueba" if probar else "Faltan TELEGRAM_TOKEN y TELEGRAM_CHAT"}
+    avisos.enviar(texto)
+    crm._evento("agente", "envió", "aviso", momento or "auto", f"Recordatorio por Telegram: {texto[:90]}")
+    return {"enviado": True, "texto": texto}
 
 
 @api.get("/")

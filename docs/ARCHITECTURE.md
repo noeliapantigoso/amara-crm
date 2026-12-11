@@ -197,6 +197,15 @@ product) is counted by the same mechanism. One goal is marked as the main one.
 reorders or switches off the criteria, picks the tie-break and can pin an item to
 the top (`ajustes/prioridades`). Screen and agent read the same order.
 
+## Reminders
+
+A scheduler (Cloud Scheduler) calls `/interno/aviso` a few times a day and the
+server sends a short Telegram message built from the same ranked list
+(`app/avisos.py`). There is still no model on the server: plain rules decide
+whether to write at all. Morning always sends the top three; midday stays silent
+if anything moved that day; the evening message closes the day. The tone is set
+in a small bank of phrases, deliberately low-pressure.
+
 ## MCP tools
 
 Read: `que_toca_hoy`, `resumen_pipeline`, `buscar`, `ver_empresa`, `ver_plan`,

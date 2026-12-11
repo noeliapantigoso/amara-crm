@@ -94,6 +94,7 @@ gcloud run deploy amara-crm --source . --region us-central1 --allow-unauthentica
 | `CRM_CLAVE` | Password for the screen. |
 | `CRM_SECRETO` | Signs the session cookie. |
 | `CRM_TOKEN_MCP` | MCP token (`Authorization: Bearer …` or `/mcp/<token>`). |
+| `TELEGRAM_TOKEN`, `TELEGRAM_CHAT` | Optional: bot and chat for the daily reminders (`POST /interno/aviso`). |
 
 ## Data
 

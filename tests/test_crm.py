@@ -214,3 +214,21 @@ def test_metas_se_miden_solas_o_a_mano():
     except ErrorCRM:
         pass
     assert c.que_toca()["metas"][0]["nombre"] == "Canal"
+
+
+def test_avisos_cortos_y_callados_si_ya_hubo_movimiento():
+    from datetime import datetime
+
+    from app import avisos
+    from app.servicio import LIMA
+    c = nuevo()
+    ahora = datetime.now(LIMA)
+    assert "nada urgente" in avisos.componer(c, "manana", ahora)
+    c.a.guardar("empresas", "cerca", {"id": "cerca", "nombre": "Cerca", "etapa": "propuesta",
+                                      "proximo_paso": "Llamar al decisor", "fecha_proximo_paso": "2026-01-05"})
+    assert "Cerca: Llamar al decisor" in avisos.componer(c, "manana", ahora)
+    assert "Llamar al decisor" in avisos.componer(c, "mediodia", ahora)
+    assert "Mañana empezamos" in avisos.componer(c, "tarde", ahora)
+    c.guardar_tarea("noelia", {"texto": "Algo"})
+    assert avisos.componer(c, "mediodia", ahora) is None
+    assert "se movió una cosa" in avisos.componer(c, "tarde", ahora)
