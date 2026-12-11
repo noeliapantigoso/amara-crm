@@ -50,10 +50,15 @@ def _linea(x: dict, largo: int = 110) -> str:
 
 
 def _movimientos(crm: CRM, dia: str) -> int:
-    """Cuánto se movió hoy: cosas hechas por una persona o por el agente, sin contar avisos."""
+    """Si hoy se movió algo: cosas hechas por una persona o por el agente, sin contar avisos."""
     return sum(1 for e in crm.a.listar("eventos")
                if e.get("ts", "")[:10] == dia and e.get("actor") in ("noelia", "agente")
                and e.get("entidad") not in ("aviso", "ajustes"))
+
+
+def _cerradas(crm: CRM, dia: str) -> int:
+    """Pendientes que se cerraron hoy."""
+    return sum(1 for t in crm.a.listar("tareas") if t.get("hecha") and t.get("hecha_el") == dia)
 
 
 def momento_de(ahora: datetime) -> str:
@@ -86,8 +91,9 @@ def componer(crm: CRM, momento: str | None = None, ahora: datetime | None = None
         return f"{_elige(MEDIODIA, ahora)}\n\n{_linea(lista[0])}\n\n{_elige(MEDIODIA_FIN, ahora)}"
 
     if movidas:
-        cuantas = "una cosa" if movidas == 1 else f"{movidas} cosas"
-        return f"Cierre del día: hoy se movió {cuantas} en el CRM. {_elige(TARDE_BIEN, ahora)}{rumbo}\n\nA descansar."
+        n = _cerradas(crm, ahora.date().isoformat())
+        hecho = ("hoy cerraste un pendiente" if n == 1 else f"hoy cerraste {n} pendientes") if n else "hoy hubo movimiento en el CRM"
+        return f"Cierre del día: {hecho}. {_elige(TARDE_BIEN, ahora)}{rumbo}\n\nA descansar."
     manana = f"\n\nMañana empezamos con una sola:\n{_linea(lista[0])}" if lista else ""
     return f"{_elige(TARDE_NADA, ahora)}{manana}"
 

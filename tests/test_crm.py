@@ -231,4 +231,6 @@ def test_avisos_cortos_y_callados_si_ya_hubo_movimiento():
     assert "Mañana empezamos" in avisos.componer(c, "tarde", ahora)
     c.guardar_tarea("noelia", {"texto": "Algo"})
     assert avisos.componer(c, "mediodia", ahora) is None
-    assert "se movió una cosa" in avisos.componer(c, "tarde", ahora)
+    assert "hubo movimiento" in avisos.componer(c, "tarde", ahora)
+    c.guardar_tarea("noelia", {"id": c.a.listar("tareas")[0]["id"], "hecha": True})
+    assert "cerraste un pendiente" in avisos.componer(c, "tarde", ahora)
