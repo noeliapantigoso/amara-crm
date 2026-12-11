@@ -227,12 +227,9 @@ def aviso(request: Request, momento: str | None = None, probar: bool = False):
     texto = avisos.componer(crm, momento)
     if texto is None:
         return {"enviado": False, "motivo": "Ya hubo movimiento hoy: mejor no escribir"}
-    if probar or not avisos.configurado():
-        return {"enviado": False, "texto": texto,
-                "motivo": "prueba" if probar else "Faltan TELEGRAM_TOKEN y TELEGRAM_CHAT"}
-    avisos.enviar(texto)
-    crm._evento("agente", "envió", "aviso", momento or "auto", f"Recordatorio por Telegram: {texto[:90]}")
-    return {"enviado": True, "texto": texto}
+    if probar:
+        return {"enviado": False, "texto": texto, "motivo": "prueba"}
+    return avisos.mandar(crm, "agente", texto)
 
 
 @api.get("/")

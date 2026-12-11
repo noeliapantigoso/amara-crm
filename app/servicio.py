@@ -638,8 +638,18 @@ class CRM:
             if g.get("archivada") and not archivadas:
                 continue
             valor = self._medir(g)
-            xs.append(dict(g, valor=valor, cumplida=valor >= (g.get("objetivo") or 0),
-                           dias=(date.fromisoformat(g["fecha"]) - h).days if g.get("fecha") else None))
+            objetivo = g.get("objetivo") or 0
+            x = dict(g, valor=valor, cumplida=valor >= objetivo, falta=max(0, objetivo - valor),
+                     dias=(date.fromisoformat(g["fecha"]) - h).days if g.get("fecha") else None)
+            if g.get("fecha") and g.get("desde"):
+                total = max(1, (date.fromisoformat(g["fecha"]) - date.fromisoformat(g["desde"])).days)
+                pasados = min(total, max(0, (h - date.fromisoformat(g["desde"])).days))
+                x["esperado_hoy"] = round(objetivo * pasados / total, 1)  # si se avanzara parejo
+                x["ritmo"] = ("cumplida" if x["cumplida"] else "vencida" if x["dias"] < 0
+                              else "al día" if valor >= x["esperado_hoy"] else "atrasada")
+                if x["dias"] and x["dias"] > 0:
+                    x["por_semana"] = round(x["falta"] / (x["dias"] / 7), 1)  # lo que hay que hacer cada semana
+            xs.append(x)
         return sorted(xs, key=lambda g: (not g.get("principal"), g.get("fecha") or "9999", g.get("creado") or ""))
 
     def guardar_meta(self, actor: str, datos: dict) -> dict:
@@ -802,6 +812,7 @@ class CRM:
             "metricas": self.metricas_plan(), "toca": self.que_toca(),
             "prioridades": dict(self.ajustes_prioridades(), criterios=CRITERIOS, desempates=DESEMPATES),
             "metas": self.listar_metas(True),
+            "ciclos": sorted(self.a.listar("ciclos"), key=lambda c: c["ts"], reverse=True)[:12],
             "plantillas_meta": {k: v[0] for k, v in PLANTILLAS_META.items()},
             "catalogos": {"etapas": ETAPAS, "segmentos": SEGMENTOS, "tipos_hecho": TIPOS_HECHO,
                           "tipos_interaccion": TIPOS_INTERACCION, "canales": CANALES,

@@ -50,6 +50,7 @@ Decisions:
 | `tareas` | Follow-ups. The actions of the 90-day plan are tasks with `semana_plan`. |
 | `propuestas` | What was offered, at what price, in what state. |
 | `publicaciones` | Drafts of public posts, each with its sources and its review state. |
+| `ciclos` | Notes the agent leaves at the end of each autonomous cycle. |
 | `metas` | Goals: target, deadline and the measure that counts them. |
 | `experimentos` | Changes to how the company works, tested one at a time: hypothesis, measure, deadline, result. |
 | `hechos` | The memory (see below). |
@@ -197,23 +198,48 @@ product) is counted by the same mechanism. One goal is marked as the main one.
 reorders or switches off the criteria, picks the tie-break and can pin an item to
 the top (`ajustes/prioridades`). Screen and agent read the same order.
 
-## Reminders
+## The autonomous loop
 
-A scheduler (Cloud Scheduler) calls `/interno/aviso` a few times a day and the
-server sends a short Telegram message built from the same ranked list
-(`app/avisos.py`). There is still no model on the server: plain rules decide
-whether to write at all. Morning always sends the top three; midday stays silent
-if anything moved that day; the evening message closes the day. The tone is set
-in a small bank of phrases, deliberately low-pressure.
+Tools alone make an assistant; a loop with a goal makes an agent. The loop runs
+outside the server: a scheduled Claude (hourly, on the owner's subscription) with
+the prompt in [`agente/ciclo.md`](../agente/ciclo.md).
+
+```
+          ┌──────────── every hour ────────────┐
+          ▼                                    │
+  contexto_agente          observe: goals with their pace, today's ranked list,
+          │                what moved, what was already said, notes of past cycles
+          ▼
+   the model decides       one thing that moves the main goal
+          │
+          ▼
+  CRM tools                act: draft the follow-up as a task, fix a vague next
+          │                step, log progress, open an experiment
+          ▼
+  cerrar_ciclo(nota, aviso)   leave a note for the next cycle; optionally message
+          │                   the person on Telegram
+          └────────────────────────────────────┘
+```
+
+- **The goal is data.** Each goal reports `falta`, `esperado_hoy`, `por_semana` and
+  `ritmo` (on track or behind), so the agent reasons about pace, not just lists.
+- **Continuity without model memory.** Every cycle ends with a note stored in the
+  CRM; the next cycle reads the last ones. The Agent tab shows them to the person.
+- **Hard limits live in code** (`app/avisos.py`): messages per day, minimum gap,
+  working hours, length. The model may be stricter, never looser. Silence is a
+  valid outcome and is recorded too.
+- **It prepares, the person sends.** Nothing leaves towards a client.
+- **Fallback without a model.** `POST /interno/aviso`, called by any scheduler,
+  builds a plain reminder with rules from the same list.
 
 ## MCP tools
 
 Read: `que_toca_hoy`, `resumen_pipeline`, `buscar`, `ver_empresa`, `ver_plan`,
-`listar_tareas`, `listar_metas`, `listar_publicaciones`, `listar_experimentos`, `buscar_memoria`, `memoria_okf`.
+`listar_tareas`, `listar_metas`, `listar_publicaciones`, `listar_experimentos`, `buscar_memoria`, `memoria_okf`, `contexto_agente`.
 
 Write: `guardar_empresa`, `mover_etapa`, `guardar_contacto`,
 `registrar_interaccion` (its follow-ups become tasks), `guardar_tarea`,
-`guardar_propuesta`, `guardar_publicacion` (draft only), `guardar_experimento`, `guardar_meta`, `recordar`, `olvidar`.
+`guardar_propuesta`, `guardar_publicacion` (draft only), `guardar_experimento`, `guardar_meta`, `recordar`, `olvidar`, `cerrar_ciclo`.
 
 Few tools, named with business verbs: the agent does not build queries, it asks for
 what a person would ask for.

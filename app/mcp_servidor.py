@@ -10,6 +10,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
 from . import okf
+from . import avisos
 from .servicio import CRM, ETAPAS, TIPOS_HECHO, TIPOS_INTERACCION, ErrorCRM
 
 INSTRUCCIONES = f"""CRM comercial de Amara Labs. Eres el agente comercial de Noelia.
@@ -23,6 +24,10 @@ Escribe en el CRM todo lo que pase (reuniones, mensajes, cambios de etapa,
 pendientes) y guarda en la memoria lo que convenga recordar la próxima vez, un
 hecho por idea y con su fuente. No inventes correos, montos ni fechas.
 Nunca envíes nada a un cliente por tu cuenta: prepara el borrador y deja la tarea.
+
+Ciclo autónomo (cuando corres programado, sin nadie escribiéndote): empieza con
+contexto_agente, deja trabajo hecho con las demás herramientas y termina con
+cerrar_ciclo. El objetivo del ciclo es que las metas del periodo se cumplan.
 
 Metas: listar_metas dice qué persigue la empresa ahora, cuánto lleva y cuántos días
 quedan. Todo lo que propongas hacer se ordena por la meta principal. Si la persona
@@ -191,6 +196,21 @@ def crear_mcp(crm: CRM) -> MCPServer:
         Estados: borrador, enviada, aceptada, rechazada, sin-respuesta."""
         datos = {k: v for k, v in locals().items() if k not in ("crm", "mcp", "_seguro")}
         return _seguro(crm.guardar_propuesta, ACTOR, datos)
+
+    @mcp.tool()
+    def contexto_agente() -> dict:
+        """Empieza aquí cada ciclo autónomo. Devuelve en una llamada: las metas con su ritmo
+        (cuánto falta, cuánto por semana, si va atrasada), la lista de hoy, qué se movió hoy,
+        los mensajes ya enviados, si puedes escribir ahora y las notas de tus ciclos anteriores."""
+        return _seguro(avisos.contexto_agente, crm)
+
+    @mcp.tool()
+    def cerrar_ciclo(nota: str, aviso: str | None = None) -> dict:
+        """Termina aquí cada ciclo autónomo. `nota`: qué viste y qué decidiste (la leerás en
+        el siguiente ciclo; callar también se anota). `aviso`: mensaje para la persona por
+        Telegram, opcional. Hay topes en el servidor (por día, por separación y por horario):
+        si no se pudo enviar, la respuesta dice por qué."""
+        return _seguro(avisos.cerrar_ciclo, crm, ACTOR, nota, aviso)
 
     @mcp.tool()
     def listar_metas() -> list | dict:

@@ -99,7 +99,7 @@ function metaHTML(g, botones = '') {
   const pct = Math.min(100, Math.round(100 * g.valor / (g.objetivo || 1)));
   return `<div class="meta ${g.principal ? 'principal' : ''} ${g.cumplida ? 'cumplida' : ''}"><b>${numero(g.valor)} <span>/ ${numero(g.objetivo)}</span></b>
     <small>${esc(g.nombre)}</small><div class="progreso"><i style="width:${pct}%"></i></div>
-    <small class="tenue">${g.principal ? 'Meta principal · ' : ''}${esc(plazo(g))}</small>${botones}</div>`;
+    <small class="tenue">${g.principal ? 'Meta principal · ' : ''}${esc(plazo(g))}${g.ritmo === 'atrasada' ? ` · <span class="chip ambar">atrasada${g.por_semana ? `: ${numero(g.por_semana)} por semana` : ''}</span>` : g.ritmo === 'al día' ? ' · <span class="chip verde">al día</span>' : ''}</small>${botones}</div>`;
 }
 function metasHTML() {
   const propias = (E.datos.metas || []).filter((g) => !g.archivada);
@@ -384,7 +384,10 @@ function vAgente() {
     <div class="tarjeta"><h3>Qué pedirle</h3><ul class="lista">
       ${['«¿Qué toca hoy?»', '«Acabo de hablar con [empresa]: [lo que pasó]. Regístralo, deja los pendientes y mueve la etapa.»', '«Lee la última transcripción de reuniones y cárgala al CRM.»', '«Prepárame el mensaje de la semana para las startups que faltan contactar.»', '«¿Qué sabemos de [empresa] antes de la reunión?»', '«Prepárame la publicación de LinkedIn de esta semana y dime de dónde sale cada dato.»', '«¿Cómo vamos contra el plan de 90 días?»'].map((x) => `<li><div class="cuerpo">${esc(x)}</div></li>`).join('')}</ul></div>
   </div>
-  <div class="tarjeta" style="align-self:start"><h3>Conexiones</h3><ul class="lista">
+  <div class="rejilla" style="align-self:start"><div class="tarjeta"><h3>Ciclos del agente <span class="chip">${(E.datos.ciclos || []).length}</span></h3>
+    <p class="tenue">Cada vez que el agente corre solo deja aquí qué vio, qué decidió y si te escribió.</p>
+    ${(E.datos.ciclos || []).map((c) => `<div class="ciclo"><small class="tenue">${esc(hora(c.ts))}</small><div>${esc(c.nota)}</div>${c.aviso ? `<div class="dicho">${esc(c.aviso)}</div>` : `<small class="tenue">${esc(c.no_enviado ? 'Quiso escribir y no pudo: ' + c.no_enviado : 'No te escribió.')}</small>`}</div>`).join('') || '<div class="vacio">Todavía no ha corrido ningún ciclo.</div>'}</div>
+  <div class="tarjeta"><h3>Conexiones</h3><ul class="lista">
     ${[['CRM por MCP', 'Activo', 'verde', 'Leer y escribir empresas, reuniones, tareas, plan y memoria.'],
       ['Transcriptor de reuniones', 'Activo en tu Mac', 'verde', 'El MCP «reuniones» ya está en Claude Code: el agente lee la transcripción y la registra aquí.'],
       ['Correo (Gmail)', 'Siguiente', 'ambar', 'Con el conector de Gmail de Claude: borradores de seguimiento y registro de respuestas. Sin envío automático.'],
@@ -392,7 +395,7 @@ function vAgente() {
       ['Publicaciones de LinkedIn', 'Activo', 'verde', 'El agente redacta con sus fuentes; tú apruebas en la pestaña Publicaciones y publicas a mano.'],
       ['Mensajes de LinkedIn', 'Después', '', 'Sin API oficial para mensajes: el agente redacta, tú envías, y se registra.'],
       ['Datos de mercado (SENASA × SUNAT)', 'Después', '', 'Mini-informe del portafolio de cada prospecto desde la base propia.']]
-      .map(([n, e, c, d]) => `<li><div class="cuerpo"><b>${n}</b> <span class="chip ${c}">${e}</span><div class="tenue">${d}</div></div></li>`).join('')}</ul></div></div>`;
+      .map(([n, e, c, d]) => `<li><div class="cuerpo"><b>${n}</b> <span class="chip ${c}">${e}</span><div class="tenue">${d}</div></div></li>`).join('')}</ul></div></div></div>`;
 }
 async function pintarConexion() {
   try {

@@ -234,3 +234,36 @@ def test_avisos_cortos_y_callados_si_ya_hubo_movimiento():
     assert "hubo movimiento" in avisos.componer(c, "tarde", ahora)
     c.guardar_tarea("noelia", {"id": c.a.listar("tareas")[0]["id"], "hecha": True})
     assert "cerraste un pendiente" in avisos.componer(c, "tarde", ahora)
+
+
+def test_ciclo_del_agente_observa_actua_y_respeta_los_topes(monkeypatch):
+    from datetime import datetime
+
+    from app import avisos
+    from app.servicio import LIMA
+    c = nuevo()
+    c.guardar_meta("noelia", {"nombre": "Reuniones", "objetivo": 10, "plantilla": "reuniones",
+                              "desde": "2020-01-01", "fecha": "2999-01-01", "principal": True})
+    ctx = avisos.contexto_agente(c)
+    assert ctx["metas"][0]["ritmo"] == "atrasada" and ctx["metas"][0]["falta"] == 10
+    assert ctx["ciclos_anteriores"] == []
+    enviados = []
+    monkeypatch.setattr(avisos, "configurado", lambda: True)
+    monkeypatch.setattr(avisos, "enviar", enviados.append)
+    lunes = datetime(2026, 12, 14, 10, 0, tzinfo=LIMA)
+    assert avisos.puede_enviar(c, lunes) == (True, "")
+    c.a.guardar("eventos", "ev-x", {"ts": "2026-12-14T09:30:00-05:00", "entidad": "aviso", "resumen": "hola"})
+    assert "menos de" in avisos.mandar(c, "agente", "otra", lunes)["motivo"]
+    assert avisos.mandar(c, "agente", "otra", lunes.replace(hour=12))["enviado"] is True
+    assert avisos.mandar(c, "agente", "x", lunes.replace(hour=22))["motivo"].startswith("Fuera")
+    assert avisos.mandar(c, "agente", "x", datetime(2026, 12, 12, 10, 0, tzinfo=LIMA))["motivo"] == "Es fin de semana"
+    assert avisos.mandar(c, "agente", "y" * 800, lunes)["motivo"].startswith("Muy largo")
+    assert enviados == ["otra"]
+    r = avisos.cerrar_ciclo(c, "agente", "Vi la meta atrasada; dejé un borrador y no escribí.")
+    assert r["enviado"] is False
+    assert avisos.contexto_agente(c)["ciclos_anteriores"][0]["nota"].startswith("Vi la meta")
+    try:
+        avisos.cerrar_ciclo(c, "agente", "")
+        assert False
+    except ErrorCRM:
+        pass

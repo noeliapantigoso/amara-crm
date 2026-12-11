@@ -229,3 +229,7 @@ pre.codigo{background:#10231b;color:#d8f3dc;padding:12px 14px;border-radius:8px;
 .meta small { display: block; }
 .meta .acciones { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .rumbo { display: block; width: 100%; text-align: left; margin-bottom: 18px; padding: 10px 14px; border: 0; border-radius: var(--r); background: var(--menta); color: var(--bosque); font: inherit; cursor: pointer; }
+
+/* Ciclos del agente */
+.ciclo { padding: 10px 0; border-top: 1px solid var(--linea); }
+.ciclo .dicho { margin-top: 6px; padding: 8px 10px; border-radius: var(--r); background: var(--menta); white-space: pre-wrap; }

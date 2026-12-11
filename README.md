@@ -29,6 +29,10 @@ is not here.
   (meetings, proposals, sales, done tasks of an area, or a manual number) and by
   when; the agent can create them and define its own measure. The Today tab is
   one short ranked list, and the person chooses what goes first.
+- **An autonomous loop**: a scheduled Claude runs every hour with one job, getting
+  the declared goals met. It observes (`contexto_agente`), acts with the CRM tools,
+  leaves a note for its next run and may send a short Telegram message. Limits on
+  messages are enforced in code. The prompt is in [`agente/ciclo.md`](agente/ciclo.md).
 - **Experiments**: changes to how the company works are tried one at a time, each
   with a hypothesis, a measure and a deadline, and closed with the measured result.
 - **MCP server**: Claude (Claude Code or claude.ai) reads and writes the CRM with
@@ -72,6 +76,8 @@ app/almacen.py       Firestore or local JSON, same interface
 app/servicio.py      CRM rules; the only layer that writes
 app/okf.py           memory as an Open Knowledge Format bundle
 app/mcp_servidor.py  MCP tools
+app/avisos.py        the agent's cycle, Telegram messages and their limits
+agente/ciclo.md      prompt of the autonomous loop
 app/main.py          screen API, session and the MCP gate
 static/              screen (HTML, CSS and JS, no dependencies)
 scripts/cargar.py    loads a seed file into the store
